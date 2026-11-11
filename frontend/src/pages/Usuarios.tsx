@@ -19,7 +19,7 @@ export default function Usuarios() {
   const [erroAcao, setErroAcao] = useState<string | null>(null)
 
   const termo = busca.toLowerCase()
-  const lista = (dados ?? []).filter((u) => (!perfil || u.perfil === perfil) && (!termo || u.nome.toLowerCase().includes(termo) || u.email.includes(termo)))
+  const lista = (dados ?? []).filter((u) => (!perfil || u.perfil === perfil) && (!termo || u.nome.toLowerCase().includes(termo) || u.email.toLowerCase().includes(termo)))
   const contar = (p: Perfil) => dados?.filter((u) => u.perfil === p).length ?? 0
 
   async function criar(e: FormEvent) {
