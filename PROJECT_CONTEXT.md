@@ -114,6 +114,7 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 | Gerenciamento de usuários | `/usuarios` | Admin |
 
 - O menu e o bloqueio de rotas no frontend são **apenas navegação**: não são mecanismo de segurança. Cada operação é autorizada no backend.
+- Dashboard: a tela depende só do tipo `IndicadoresDashboard`; a origem dos dados fica em `services/dashboard.ts`. Créditos (lotes) e tCO₂e são exibidos separadamente. Premissas em `docs/criterios-co2.md`. **Pendência:** "projetos aguardando validação/aprovados" são derivados dos créditos, porque o modelo atual não valida projetos; precisa de alinhamento com o responsável pelo banco.
 - Modo de demonstração (`VITE_MODO_DEMONSTRACAO`, padrão ativo): aviso permanente de dados fictícios no topo das telas e contas fictícias na tela de login. Os dados vêm da API com o seed `[FICTÍCIO]`; o frontend não contém dados próprios.
 
 ### Padrões de nomenclatura

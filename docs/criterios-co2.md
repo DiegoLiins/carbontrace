@@ -30,3 +30,39 @@
 
 - `backend/app/routes/relatorios.py` (`gerar_relatorio`) e `backend/app/routes/dashboard.py`.
 - Teste: `backend/tests/test_fluxo.py` (verifica os totais após validação, rejeição e venda).
+
+## Indicadores do dashboard
+
+Implementação: `frontend/src/utils/indicadores.ts` (`montarIndicadores`), alimentado por `frontend/src/services/dashboard.ts` com `GET /dashboard`, `GET /creditos` e `GET /projetos`.
+
+### Créditos × toneladas de CO₂e
+
+- **Crédito** = um lote registrado por um projeto para um ano de referência (`creditos`), com quantidade própria em `toneladas_co2`.
+- **tCO₂e** = soma de `toneladas_co2` dos créditos considerados.
+- Na plataforma, **1 crédito não é 1 tCO₂e**. Por isso, o dashboard mostra separadamente a contagem de créditos e a soma de toneladas, e os gráficos de distribuição permitem alternar entre as duas unidades.
+
+### Definições
+
+| Indicador | Unidade | Regra |
+|---|---|---|
+| Total de projetos | projetos | Todos os projetos cadastrados (ativos e inativos) |
+| Projetos aguardando validação | projetos | Projetos com ao menos um crédito `PENDENTE` (**derivado**, ver pendência) |
+| Projetos aprovados | projetos | Projetos com ao menos um crédito `VALIDADO` ou `VENDIDO` (**derivado**) |
+| Créditos gerados | créditos / tCO₂e | Todos os créditos registrados, em qualquer status |
+| Créditos disponíveis | créditos / tCO₂e | Créditos `VALIDADO` com oferta ativa no marketplace (`a_venda`) |
+| Créditos comercializados | créditos / tCO₂e | Créditos `VENDIDO` |
+| Transações | vendas | Total de registros em `transacoes`; cada venda corresponde a um crédito |
+| CO₂ evitado | tCO₂e | Soma dos créditos `VALIDADO` ou `VENDIDO` (mesma regra dos relatórios) |
+| Evolução mensal | créditos / tCO₂e | Agrupamento pela data de registro do crédito e da transação (`AAAA-MM`, UTC) |
+| Funil | tCO₂e | Registradas = geradas − rejeitadas; validadas = CO₂ evitado; comercializadas = vendidas |
+
+- Não há fatores de conversão, linha de base nem descontos de permanência/vazamento. As quantidades são as declaradas e aprovadas.
+- Um projeto pode estar ao mesmo tempo em "aguardando validação" e em "aprovado", se tiver créditos nos dois estados.
+
+### Pendência
+
+O modelo atual não tem validação de **projetos**, só de créditos. Os indicadores de projetos aguardando validação ou aprovados são derivados dos créditos. Se o projeto precisar de um status próprio de validação, isso depende do responsável pelo banco (regra 17 do `PROJECT_CONTEXT.md`).
+
+### Escalabilidade
+
+No protótipo, a agregação é feita no navegador sobre a lista de créditos. Com volume real, o recomendado é a API entregar os agregados prontos. A troca fica restrita a `services/dashboard.ts`, sem alteração na tela.
