@@ -1,0 +1,91 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+
+from app.core.config import get_settings
+from app.core.database import SessionLocal
+from app.core.security import hash_senha
+from app.models import Perfil, Usuario
+from app.routers import auditoria, auth, creditos, dashboard, projetos, relatorios, transacoes, usuarios
+
+logger = logging.getLogger("carbontrace")
+
+
+def criar_admin_inicial() -> None:
+    s = get_settings()
+    with SessionLocal() as db:
+        if db.execute(select(Usuario.id).where(Usuario.perfil == Perfil.ADMIN.value).limit(1)).first():
+            return
+        db.add(Usuario(nome=s.admin_nome, email=s.admin_email.lower(), senha_hash=hash_senha(s.admin_senha),
+                       perfil=Perfil.ADMIN.value, ativo=True))
+        db.commit()
+        logger.info("Administrador inicial criado: %s", s.admin_email)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    try:
+        criar_admin_inicial()
+    except SQLAlchemyError as exc:
+        logger.warning("Não foi possível criar o administrador inicial: %s", exc)
+    yield
+
+
+settings = get_settings()
+app = FastAPI(
+    title=settings.app_name,
+    version="1.0.0",
+    description="API do CarbonTrace — rastreabilidade e comercialização de créditos de carbono.",
+    lifespan=lifespan,
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+
+@app.middleware("http")
+async def cabecalhos_seguranca(request: Request, call_next):
+    resposta = await call_next(request)
+    resposta.headers["X-Content-Type-Options"] = "nosniff"
+    resposta.headers["X-Frame-Options"] = "DENY"
+    resposta.headers["Referrer-Policy"] = "no-referrer"
+    resposta.headers["Cache-Control"] = "no-store"
+    return resposta
+
+
+@app.exception_handler(DBAPIError)
+async def erro_banco(_: Request, exc: DBAPIError):
+    # Triggers de imutabilidade usam SQLSTATE 45000 (código MySQL 1644).
+    codigo = getattr(exc.orig, "args", [None])[0]
+    if codigo == 1644:
+        return JSONResponse(status_code=409, content={"detail": str(exc.orig.args[1])})
+    logger.exception("Erro de banco de dados")
+    return JSONResponse(status_code=500, content={"detail": "Erro interno ao acessar o banco de dados"})
+
+
+for r in (auth, usuarios, projetos, creditos, transacoes, auditoria, relatorios, dashboard):
+    app.include_router(r.router, prefix="/api")
+
+
+@app.get("/api/health", tags=["Infra"])
+def health():
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        banco = "ok"
+    except SQLAlchemyError:
+        banco = "indisponivel"
+    return {"status": "ok" if banco == "ok" else "degradado", "banco": banco}

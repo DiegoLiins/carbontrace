@@ -1,0 +1,22 @@
+# Produção na Oracle Cloud: apenas a API (e opcionalmente o frontend).
+# O MySQL é hospedado separadamente na OCI pelo responsável de Banco de Dados
+# (MySQL HeatWave ou VM dedicada). Configure DATABASE_URL no arquivo .env.
+services:
+  backend:
+    build: ./backend
+    image: carbontrace-api:latest
+    restart: always
+    env_file: .env
+    ports:
+      - "8000:8000"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  frontend:
+    build: ./frontend
+    image: carbontrace-web:latest
+    restart: always
+    depends_on: [backend]
+    ports:
+      - "80:80"
