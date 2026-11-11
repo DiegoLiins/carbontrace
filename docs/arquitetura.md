@@ -35,6 +35,8 @@
 
 ## Integridade por HASH (RF07)
 
+> **Padrão provisório.** O algoritmo, os campos e o formato abaixo foram usados no protótipo e ainda precisam ser definidos em conjunto com o responsável pelo banco (regra 8 do `PROJECT_CONTEXT.md`).
+
 1. Cada registro protegido (crédito, validação, transação) recebe `hash_registro = SHA-256(JSON canônico dos campos imutáveis)`.
 2. Um elo é adicionado em `registros_hash` com `hash_atual = SHA-256(hash_anterior + hash_registro)`, formando uma cadeia (o primeiro elo usa 64 zeros).
 3. A auditoria percorre a cadeia, recalcula todos os HASHES a partir dos dados atuais e aponta:

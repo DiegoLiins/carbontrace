@@ -1,4 +1,8 @@
-"""Popula o banco com dados de demonstração: python -m app.seed"""
+"""Popula o banco com dados FICTÍCIOS de demonstração: python -m app.seed
+
+Todos os nomes recebem o prefixo [FICTÍCIO] para que nunca sejam confundidos com dados reais.
+Remover/substituir após a integração com o banco oficial.
+"""
 
 from decimal import Decimal
 
@@ -11,18 +15,19 @@ from app.main import app
 from app.models import Usuario
 
 SENHA = "Demo@1234"
+PREFIXO = "[FICTÍCIO] "
 USUARIOS = [
-    ("Verde Vivo Ltda.", "vendedor@demo.com", "VENDEDOR"),
-    ("SolarNorte Energia", "vendedor2@demo.com", "VENDEDOR"),
-    ("Indústria Azul S.A.", "comprador@demo.com", "COMPRADOR"),
-    ("Dra. Carla Auditora", "auditor@demo.com", "AUDITOR"),
+    (PREFIXO + "Verde Vivo Ltda.", "vendedor@demo.com", "VENDEDOR"),
+    (PREFIXO + "SolarNorte Energia", "vendedor2@demo.com", "VENDEDOR"),
+    (PREFIXO + "Indústria Azul S.A.", "comprador@demo.com", "COMPRADOR"),
+    (PREFIXO + "Dra. Carla Auditora", "auditor@demo.com", "AUDITOR"),
 ]
 PROJETOS = [
-    ("vendedor@demo.com", {"nome": "Reflorestamento Serra do Mar", "tipo": "REFLORESTAMENTO", "localizacao": "Ubatuba - SP",
+    ("vendedor@demo.com", {"nome": PREFIXO + "Reflorestamento Serra do Mar", "tipo": "REFLORESTAMENTO", "localizacao": "Ubatuba - SP",
                             "metodologia": "VM0047", "area_hectares": "850.00", "descricao": "Recuperação de Mata Atlântica com espécies nativas."}),
-    ("vendedor@demo.com", {"nome": "Conservação Amazônia Viva", "tipo": "CONSERVACAO_FLORESTAL", "localizacao": "Lábrea - AM",
+    ("vendedor@demo.com", {"nome": PREFIXO + "Conservação Amazônia Viva", "tipo": "CONSERVACAO_FLORESTAL", "localizacao": "Lábrea - AM",
                             "metodologia": "VM0015 (REDD+)", "area_hectares": "12000.00", "descricao": "Prevenção de desmatamento evitado."}),
-    ("vendedor2@demo.com", {"nome": "Parque Solar Sertão", "tipo": "ENERGIA_RENOVAVEL", "localizacao": "Petrolina - PE",
+    ("vendedor2@demo.com", {"nome": PREFIXO + "Parque Solar Sertão", "tipo": "ENERGIA_RENOVAVEL", "localizacao": "Petrolina - PE",
                              "metodologia": "ACM0002", "descricao": "Geração fotovoltaica conectada à rede."}),
 ]
 
@@ -51,13 +56,13 @@ def main() -> None:
                 if ano == 2025 and i == 1:
                     continue  # permanece PENDENTE
                 resultado = "REJEITADO" if (ano == 2023 and i == 2) else "APROVADO"
-                c.post(f"/api/creditos/{cr['id']}/validar", headers=auditor, json={"resultado": resultado, "parecer": "Documentação verificada."})
+                c.post(f"/api/creditos/{cr['id']}/validar", headers=auditor, json={"resultado": resultado, "parecer": "[FICTÍCIO] Parecer de demonstração."})
                 if resultado == "APROVADO":
                     c.post(f"/api/creditos/{cr['id']}/oferta", headers=hv, json={"preco_tonelada": str(Decimal("45.00") + i * 10 + (ano - 2023) * 5)})
                     if ano == 2023:
                         c.post("/api/transacoes", headers=comprador, json={"credito_id": cr["id"]})
         c.post("/api/auditoria/hash", headers=auditor)
-    print(f"Dados de demonstração criados. Senha de todos os usuários demo: {SENHA}")
+    print(f"Dados FICTÍCIOS de demonstração criados. Senha de todos os usuários demo: {SENHA}")
 
 
 if __name__ == "__main__":
