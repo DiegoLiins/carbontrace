@@ -11,7 +11,12 @@ from sqlalchemy.engine import make_url
 TEST_DB = os.environ.get("TEST_DATABASE_NAME", "carbontrace_test")
 ADMIN_URL = os.environ.get("TEST_ADMIN_DATABASE_URL", "mysql+pymysql://root:root@localhost:3306/mysql")
 _admin = make_url(ADMIN_URL)
-os.environ["DATABASE_URL"] = _admin.set(database=TEST_DB, query={"charset": "utf8mb4"}).render_as_string(hide_password=False)
+# A API roda nos testes com um usuário sem privilégios administrativos (apenas SELECT, INSERT, UPDATE);
+# o usuário administrativo é usado somente para criar/destruir o banco de testes e simular adulterações.
+APP_USER, APP_SENHA = "ct_app_test", "ct_app_test"
+os.environ["DATABASE_URL"] = _admin.set(
+    username=APP_USER, password=APP_SENHA, database=TEST_DB, query={"charset": "utf8mb4"}
+).render_as_string(hide_password=False)
 os.environ.setdefault("JWT_SECRET", "segredo-de-testes")
 os.environ.setdefault("LOGIN_MAX_TENTATIVAS", "5")
 
@@ -56,6 +61,8 @@ def banco_de_testes():
     with conectar() as conn, conn.cursor() as cur:
         cur.execute(f"DROP DATABASE IF EXISTS `{TEST_DB}`")
         cur.execute(f"CREATE DATABASE `{TEST_DB}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
+        cur.execute(f"CREATE USER IF NOT EXISTS '{APP_USER}'@'%' IDENTIFIED BY '{APP_SENHA}'")
+        cur.execute(f"GRANT SELECT, INSERT, UPDATE ON `{TEST_DB}`.* TO '{APP_USER}'@'%'")
     aplicar_schema()
     yield
 

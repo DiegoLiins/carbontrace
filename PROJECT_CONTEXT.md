@@ -37,7 +37,7 @@ Este arquivo fixa as regras que valem em **todas** as etapas do desenvolvimento.
 | Padrão de HASH (`backend/app/core/hashing.py`) | **Provisório** (SHA-256 sobre JSON canônico + encadeamento). Ainda não foi acordado com o responsável pelo banco. | Definir algoritmo, campos e formato em conjunto (regra 8) e ajustar o código. |
 | Dados de demonstração (`backend/app/seed.py`) | Nomes de usuários e projetos marcados com `[FICTÍCIO]`. | Remover após integração com dados reais (regra 14). |
 | Critérios de CO₂ evitado | Documentados em `docs/criterios-co2.md` (critério provisório da aplicação). | Validar os critérios com a equipe. |
-| Testes automatizados | Usam o usuário `root` **apenas** para criar/destruir o banco isolado `carbontrace_test`. A aplicação em si usa usuário sem privilégios administrativos. | Nenhuma. |
+| Testes automatizados | O usuário administrativo é usado **apenas** para criar/destruir o banco isolado `carbontrace_test` e simular adulterações. A API, inclusive nos testes, conecta com usuário restrito (`SELECT, INSERT, UPDATE`). | Nenhuma. |
 | Observabilidade da API (regra 13) | Apenas `GET /api/health` e logs do Uvicorn. | Pendente: métricas/tempo de resposta e integração com dados de desempenho do banco. |
 | Reconexão (regra 12) | Pool com `pool_pre_ping` e `pool_recycle`; erros de banco retornam HTTP 500 genérico, sem detalhes internos. | Pendente: teste de queda/recuperação do banco. |
 | Deploy na OCI (regra 11) | Preparado (`docker-compose.oci.yml`, `docs/deploy-oci.md`), **não executado**. | Depende de aprovação e de credenciais. |
