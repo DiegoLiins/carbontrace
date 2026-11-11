@@ -17,7 +17,7 @@ export default function Mercado() {
     if (!selecionado) return
     setEnviando(true)
     try {
-      await api.post('/transacoes', { credito_id: selecionado.id })
+      await api.post('/transacoes', { credito_id: selecionado.id, preco_tonelada: selecionado.preco_tonelada })
       setMsg({ tipo: 'sucesso', texto: `Compra concluída: ${selecionado.codigo_serial}.` })
     } catch (e) {
       setMsg({ tipo: 'erro', texto: (e as Error).message })

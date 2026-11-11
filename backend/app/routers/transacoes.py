@@ -39,6 +39,11 @@ def comprar(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=VENDA_DUPLICADA)
     if credito.status != StatusCredito.VALIDADO.value or not credito.a_venda or credito.preco_tonelada is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Crédito não está disponível para venda")
+    if dados.preco_tonelada is not None and Decimal(dados.preco_tonelada) != Decimal(credito.preco_tonelada):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="O preço do crédito foi alterado. Confira o novo preço antes de comprar",
+        )
     if credito.proprietario_id == comprador.id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Não é possível comprar o próprio crédito")
 
