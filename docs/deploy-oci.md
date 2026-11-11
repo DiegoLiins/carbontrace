@@ -37,6 +37,8 @@ ENV
 chmod 600 .env
 ```
 
+Com `ENVIRONMENT=production` (definido no `docker-compose.oci.yml`), a API **não inicia** se `JWT_SECRET` estiver ausente/curto (< 32 caracteres) ou se `ADMIN_SENHA` for a senha padrão.
+
 O usuário `carbontrace_app` deve ter apenas `SELECT, INSERT, UPDATE` (ver [contrato](contrato-integracao.md)).
 
 ## 4. Subir os containers
