@@ -66,10 +66,11 @@ def registrar(dados: UsuarioRegistro, db: Session = Depends(get_db)):
 def login(dados: LoginEntrada, request: Request, db: Session = Depends(get_db)):
     chave = f"{request.client.host if request.client else 'anon'}:{dados.email.lower()}"
     _checar_limite(chave)
+    # A tentativa é contada antes da verificação para que requisições concorrentes não excedam o limite.
+    _tentativas[chave].append(time.monotonic())
     usuario = db.execute(select(Usuario).where(Usuario.email == dados.email.lower())).scalar_one_or_none()
     senha_ok = verificar_senha(dados.senha, usuario.senha_hash if usuario else _HASH_FICTICIO)
     if not usuario or not senha_ok or not usuario.ativo:
-        _tentativas[chave].append(time.monotonic())
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="E-mail ou senha inválidos")
     _tentativas.pop(chave, None)
     return TokenOut(access_token=criar_token(usuario.id, usuario.perfil), usuario=UsuarioOut.model_validate(usuario))
