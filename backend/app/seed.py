@@ -44,7 +44,7 @@ def main() -> None:
             tok = c.post("/api/auth/login", json={"email": email, "senha": SENHA}).json()["access_token"]
             return {"Authorization": f"Bearer {tok}"}
 
-        if c.get("/api/projetos", headers=h("vendedor@demo.com")).json():
+        if c.get("/api/projetos", headers=h("vendedor@demo.com"), params={"meus": True}).json():
             print("Dados de demonstração já existem.")
             return
         auditor, comprador = h("auditor@demo.com"), h("comprador@demo.com")
