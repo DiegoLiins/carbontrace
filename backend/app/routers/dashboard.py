@@ -1,12 +1,12 @@
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.deps import usuario_atual
-from app.models import AuditoriaHash, Credito, Projeto, StatusCredito, StatusProjeto, Transacao, Usuario
+from app.models import AuditoriaHash, Credito, Perfil, Projeto, StatusCredito, StatusProjeto, Transacao, Usuario
 from app.schemas import AuditoriaOut, DashboardOut, TransacaoOut
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -17,7 +17,7 @@ def _soma(db: Session, *condicoes) -> Decimal:
 
 
 @router.get("", response_model=DashboardOut)
-def dashboard(db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)):
+def dashboard(db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_atual)):
     """RF09 — Indicadores consolidados da plataforma."""
     creditos_por_status = {s.value: 0 for s in StatusCredito}
     for st, qtd in db.execute(select(Credito.status, func.count()).group_by(Credito.status)):
@@ -43,7 +43,12 @@ def dashboard(db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)
             .group_by(Projeto.tipo)
         )
     ]
-    ultimas = db.execute(select(Transacao).order_by(Transacao.id.desc()).limit(5)).unique().scalars().all()
+    consulta_ultimas = select(Transacao).order_by(Transacao.id.desc()).limit(5)
+    if usuario.perfil not in (Perfil.ADMIN.value, Perfil.AUDITOR.value):
+        consulta_ultimas = consulta_ultimas.where(
+            or_(Transacao.vendedor_id == usuario.id, Transacao.comprador_id == usuario.id)
+        )
+    ultimas = db.execute(consulta_ultimas).unique().scalars().all()
     ultima_auditoria = db.execute(select(AuditoriaHash).order_by(AuditoriaHash.id.desc()).limit(1)).unique().scalar_one_or_none()
 
     return DashboardOut(
