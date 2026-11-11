@@ -50,6 +50,7 @@ cp .env.example .env      # preencha os valores (o .env é ignorado pelo Git)
 | `SECRET_KEY` | Assinatura dos tokens JWT. Em `development`, se vazia, é gerada uma chave temporária a cada start. Gere com `openssl rand -hex 32` |
 | `DATABASE_HOST` / `DATABASE_PORT` / `DATABASE_NAME` / `DATABASE_USER` / `DATABASE_PASSWORD` | Conexão MySQL. O usuário `root` é recusado pela API |
 | `CORS_ORIGINS`, `JWT_EXPIRATION_MINUTES`, `ADMIN_EMAIL`, `ADMIN_SENHA`, `MYSQL_ROOT_PASSWORD` | Opcionais (ver comentários no `.env.example`) |
+| `VITE_API_URL`, `VITE_MODO_DEMONSTRACAO` | Frontend (build): URL da API (padrão `/api`) e aviso de dados fictícios (padrão ativo; `false` desativa) |
 
 O backend lê as variáveis do ambiente ou do arquivo `.env` (na raiz ou em `backend/`).
 

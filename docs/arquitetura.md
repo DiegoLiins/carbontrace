@@ -50,12 +50,13 @@ Assim, mesmo que alguém com privilégios no banco desative os triggers e altere
 
 ## Frontend (`frontend/src`)
 
-- `services/api.ts`: cliente HTTP (token Bearer, tratamento de erros, download de CSV).
+- `services/api.ts`: cliente HTTP (token Bearer, tratamento de erros, download de CSV); `services/<domínio>.ts`: chamadas de cada recurso.
+- `components/ui/`: componentes visuais reutilizáveis; `components/creditos/`: modais de geração, validação, oferta e compra.
 - `components/AuthProvider.tsx` + `hooks/useAuth.ts`: contexto de autenticação e verificação de perfis.
 - `hooks/useApi.ts`: carregamento de dados da API.
 - `layouts/AppLayout.tsx`: navegação lateral filtrada por perfil.
 - `types/`: tipos TypeScript dos contratos da API; `utils/format.ts`: formatação.
-- `pages/`: Dashboard, Projetos, Créditos, Mercado, Transações, Auditoria, Relatórios, Usuários, Login e Registro.
+- `pages/`: Login, Registro, Dashboard, Projetos, ProjetoFormulario, ProjetoDetalhes, Creditos, CreditoDetalhes, Mercado, Transacoes, Auditoria, Integridade, Relatorios e Usuarios (rotas e perfis no `PROJECT_CONTEXT.md`).
 
 ## Perfis e permissões
 

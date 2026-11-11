@@ -32,3 +32,7 @@ export const STATUS_CREDITO: Record<StatusCredito, string> = {
   REJEITADO: 'Rejeitado',
   VENDIDO: 'Vendido',
 }
+
+export const data = (v?: string | null) => (v ? new Date(v.endsWith('Z') ? v : `${v}Z`).toLocaleDateString('pt-BR') : '—')
+export const valorTotal = (preco: string | number | null | undefined, t: string | number) => Number(preco ?? 0) * Number(t)
+export const ENTIDADES: Record<string, string> = { CREDITO: 'Crédito', VALIDACAO: 'Validação', TRANSACAO: 'Transação' }

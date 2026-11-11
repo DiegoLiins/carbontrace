@@ -87,12 +87,34 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 | Pasta (`frontend/src/`) | Responsabilidade |
 |---|---|
 | `pages/` | Uma tela por rota; compõe componentes e usa hooks/serviços. Não chama `fetch` diretamente |
-| `components/` | Componentes reutilizáveis sem acesso à API (`components/ui/`: botões, tabelas, badges, modais) *(a aplicar: hoje em `ui.tsx` único)* |
+| `components/` | `components/ui/`: componentes visuais reutilizáveis, sem acesso à API (botões, cartões, tabelas, badges, modais, abas, ícones, HASH, aviso de demonstração). `components/<domínio>/`: componentes de negócio reutilizados por várias telas (ex.: modais de crédito), que usam serviços |
 | `layouts/` | Estrutura das telas (menu lateral por perfil, cabeçalho) |
-| `services/` | Único ponto de acesso HTTP: `api.ts` (cliente base, token, erros) e um módulo por domínio, como `creditos.ts` e `projetos.ts` *(a aplicar: hoje as páginas chamam `api.get('/...')`)* |
+| `services/` | Único ponto de acesso HTTP: `api.ts` (cliente base, token, erros) e um módulo por domínio (`auth`, `usuarios`, `projetos`, `creditos`, `transacoes`, `auditoria`, `relatorios`) |
 | `hooks/` | Estado e efeitos reutilizáveis (`useAuth`, `useApi`) |
-| `types/` | Tipos espelhando os schemas da API, um arquivo por domínio *(a aplicar: hoje um `index.ts`)* |
+| `types/` | Tipos espelhando os schemas da API, um arquivo por domínio, reexportados por `index.ts` |
 | `utils/` | Funções puras (formatação de moeda, datas, rótulos) |
+
+### Telas e navegação por perfil
+
+| Tela | Rota | Perfis no menu |
+|---|---|---|
+| Login | `/login` | público |
+| Cadastro de usuários (autocadastro Vendedor/Comprador) | `/registrar` | público |
+| Dashboard | `/` | todos |
+| Listagem de projetos | `/projetos` | todos |
+| Cadastro / edição de projeto | `/projetos/novo`, `/projetos/:id/editar` | Vendedor, Admin |
+| Detalhes do projeto | `/projetos/:id` | todos |
+| Créditos | `/creditos` | todos |
+| Detalhes do crédito | `/creditos/:id` | todos |
+| Marketplace | `/mercado` | Admin, Vendedor, Comprador |
+| Histórico de transações | `/transacoes` | todos (escopo definido pelo backend) |
+| Módulo de auditoria (validação + auditoria de HASH) | `/auditoria` | Admin, Auditor |
+| Histórico de integridade (cadeia de HASH) | `/integridade` | Admin, Auditor |
+| Relatórios ambientais | `/relatorios` | todos |
+| Gerenciamento de usuários | `/usuarios` | Admin |
+
+- O menu e o bloqueio de rotas no frontend são **apenas navegação**: não são mecanismo de segurança. Cada operação é autorizada no backend.
+- Modo de demonstração (`VITE_MODO_DEMONSTRACAO`, padrão ativo): aviso permanente de dados fictícios no topo das telas e contas fictícias na tela de login. Os dados vêm da API com o seed `[FICTÍCIO]`; o frontend não contém dados próprios.
 
 ### Padrões de nomenclatura
 
