@@ -60,6 +60,71 @@ carbontrace/
 ├── .env.example  .gitignore  README.md  PROJECT_CONTEXT.md  docker-compose.yml
 ```
 
+## Arquitetura técnica
+
+> **Situação:** proposta apresentada ao Diego e **aguardando aprovação**. Os itens marcados como *(a aplicar)* ainda não estão refletidos no código. Nenhum deles cria ou altera tabelas, colunas, migrations ou outras estruturas de banco.
+
+### Backend (FastAPI) — camadas
+
+```
+HTTP → routes → services → repositories → models (ORM) → MySQL
+          ↘ schemas (entrada/saída)   ↘ auth (identidade e permissões)
+```
+
+| Pasta (`backend/app/`) | Responsabilidade | Não deve |
+|---|---|---|
+| `routes/` | Um arquivo por recurso. Declara rota, `response_model`, status HTTP, dependências de autenticação/perfil e chama **um** serviço | Conter regra de negócio, consultas SQL ou `commit` *(a aplicar: hoje parte da regra está nas rotas)* |
+| `schemas/` | Contratos Pydantic de entrada/saída e validação de dados recebidos | Acessar banco |
+| `services/` | Regras de negócio (RF02–RF09), fronteira transacional (`commit`/`rollback`), concorrência (`FOR UPDATE`), cadeia de HASH. Lança erros de domínio | Conhecer `Request`/`HTTPException` |
+| `repositories/` | Consultas SQLAlchemy reutilizáveis (buscar, listar com filtros, bloquear) | Decidir regra de negócio ou fazer `commit` |
+| `models/` | Mapeamento ORM do schema **fornecido pelo responsável pelo banco** (hoje provisório) | Definir estrutura nova de banco |
+| `auth/` | Hash de senha (bcrypt), JWT, `usuario_atual`, `exigir_perfis` *(a aplicar: hoje em `core/security.py` e `core/deps.py`)* | — |
+| `config/` | `Settings` lidas de variáveis de ambiente / `.env` | Conter credenciais reais |
+| `core/` | Infraestrutura transversal: sessão do banco, erros e handlers, HASH canônico, logging | Regra de negócio |
+
+### Frontend (React + TypeScript)
+
+| Pasta (`frontend/src/`) | Responsabilidade |
+|---|---|
+| `pages/` | Uma tela por rota; compõe componentes e usa hooks/serviços. Não chama `fetch` diretamente |
+| `components/` | Componentes reutilizáveis sem acesso à API (`components/ui/`: botões, tabelas, badges, modais) *(a aplicar: hoje em `ui.tsx` único)* |
+| `layouts/` | Estrutura das telas (menu lateral por perfil, cabeçalho) |
+| `services/` | Único ponto de acesso HTTP: `api.ts` (cliente base, token, erros) e um módulo por domínio, como `creditos.ts` e `projetos.ts` *(a aplicar: hoje as páginas chamam `api.get('/...')`)* |
+| `hooks/` | Estado e efeitos reutilizáveis (`useAuth`, `useApi`) |
+| `types/` | Tipos espelhando os schemas da API, um arquivo por domínio *(a aplicar: hoje um `index.ts`)* |
+| `utils/` | Funções puras (formatação de moeda, datas, rótulos) |
+
+### Padrões de nomenclatura
+
+- **Idioma:** termos de domínio, mensagens e documentação em português sem abreviações (`credito`, `transacao`, `proprietario_id`). Termos técnicos consagrados podem ficar em inglês (`router`, `token`, `hook`).
+- **Python:** módulos e funções em `snake_case`, classes em `PascalCase`, constantes em `UPPER_SNAKE_CASE`. Arquivos por domínio no plural, com o mesmo nome em `routes/`, `services/`, `repositories/` e `schemas/` (ex.: `creditos.py`).
+- **Schemas:** `<Entidade>Criacao`, `<Entidade>Atualizacao`, `<Entidade>Out`, `<Entidade>Resumo`.
+- **Serviços/repositórios:** verbos no infinitivo (`gerar_credito`, `validar_credito`, `buscar_por_id`, `listar`).
+- **TypeScript:** componentes, páginas e layouts em `PascalCase.tsx`; hooks `useAlgo.ts`; serviços, utils e tipos em `camelCase.ts`; tipos/interfaces em `PascalCase`.
+- **Variáveis de ambiente:** `UPPER_SNAKE_CASE`, documentadas no `.env.example`.
+
+### Organização das rotas
+
+- Prefixo `/api`, sem versionamento enquanto houver um único cliente; `/health` fica fora do prefixo.
+- Recursos no plural (`/projetos`, `/creditos`, `/transacoes`); identificador no caminho (`/creditos/{credito_id}`); filtros em query string.
+- Ações de negócio como sub-recurso com `POST` (`/creditos/{id}/validar`, `/creditos/{id}/oferta`).
+- Status HTTP: `200` leitura/alteração, `201` criação, `204` sem corpo, `400` regra violada, `401` não autenticado, `403` sem permissão, `404` não encontrado, `409` conflito (venda duplicada, trigger de imutabilidade, preço alterado), `422` validação, `429` limite de login, `503` banco indisponível, `500` erro inesperado.
+- Toda rota protegida declara a autenticação e o perfil exigido por dependência (`exigir_perfis`). Regras de "dono do recurso" ficam no serviço.
+
+### Tratamento de erros
+
+- Corpo de erro padronizado: `{"detail": "<mensagem em português>", "codigo": "<CODIGO_ESTAVEL>"}`. O campo `detail` é mantido para compatibilidade com o frontend; `codigo` é *(a aplicar)*.
+- Serviços lançam exceções de domínio de `core/erros.py` *(a aplicar)*: `NaoEncontrado` (404), `AcessoNegado` (403), `RegraViolada` (400), `Conflito` (409). Um handler global as converte em HTTP.
+- Erros do banco: trigger (`SQLSTATE 45000`/1644) → 409; `IntegrityError` → 409; banco indisponível (`OperationalError`) → 503 *(a aplicar)*; demais → 500 com log, sem detalhes internos na resposta.
+- Frontend: `services/api.ts` converte respostas em `ApiError(status, mensagem)`; `401` encerra a sessão; páginas exibem a mensagem do `detail`.
+
+### Documentação
+
+- Rotas com `tags`, `summary` e `response_model`, para que o OpenAPI (`/api/docs`) seja a referência viva. `docs/api.md` resume perfis e regras.
+- Funções de serviço que implementam requisito indicam o código na docstring (ex.: `"""RF05 — ..."""`).
+- Decisões técnicas registradas neste arquivo; README só com comandos efetivamente testados.
+- Testes: `backend/tests/test_<domínio>.py` (pytest + MySQL); `tests/` na raiz para testes entre serviços.
+
 ## Divisão de responsabilidades
 
 - **Aplicação (Diego):** ambiente, repositório, frontend, backend, autenticação/autorização, integração com MySQL, projetos, créditos, compra e venda, auditoria de HASH em código, dashboard, relatórios, testes, Docker, hospedagem da API na OCI e documentação técnica.
