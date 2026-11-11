@@ -50,7 +50,7 @@ export default function Login() {
             <Badge valor="FICTICIO">Demonstração</Badge>
             <p className="text-xs text-amber-900">Contas fictícias do seed. Clique para preencher.</p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-3">
             {CONTAS_DEMONSTRACAO.map((c) => (
               <button key={c.email} type="button" onClick={() => { setEmail(c.email); setSenha(c.senha) }}
                 className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-left text-xs transition hover:border-brand-400 hover:bg-brand-50">
