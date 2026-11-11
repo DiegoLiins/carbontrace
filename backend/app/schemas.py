@@ -16,8 +16,11 @@ def _validar_forca_senha(senha: str) -> str:
         or not any(c.isupper() for c in senha)
         or not any(c.islower() for c in senha)
         or not any(c.isdigit() for c in senha)
+        or len(senha.encode("utf-8")) > 72
     ):
-        raise ValueError("A senha deve ter ao menos 8 caracteres, com letras maiúsculas, minúsculas e números")
+        raise ValueError(
+            "A senha deve ter de 8 caracteres a 72 bytes, com letras maiúsculas, minúsculas e números"
+        )
     return senha
 
 
@@ -25,6 +28,19 @@ def _validar_forca_senha(senha: str) -> str:
 class UsuarioBase(BaseModel):
     nome: str = Field(min_length=2, max_length=120)
     email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def _email_tamanho(cls, v: str) -> str:
+        if len(v) > 160:
+            raise ValueError("O e-mail deve ter no máximo 160 caracteres")
+        return v
+
+
+def _nao_nulo(v):
+    if v is None:
+        raise ValueError("Este campo não pode ser nulo")
+    return v
 
 
 class UsuarioRegistro(UsuarioBase):
@@ -42,6 +58,8 @@ class UsuarioAtualizacao(BaseModel):
     nome: str | None = Field(default=None, min_length=2, max_length=120)
     perfil: Perfil | None = None
     ativo: bool | None = None
+
+    _sem_nulos = field_validator("nome", "perfil", "ativo")(_nao_nulo)
 
 
 class UsuarioOut(ORMModel):
@@ -92,6 +110,8 @@ class ProjetoAtualizacao(BaseModel):
     metodologia: str | None = Field(default=None, max_length=120)
     area_hectares: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     status: StatusProjeto | None = None
+
+    _sem_nulos = field_validator("nome", "tipo", "localizacao", "status")(_nao_nulo)
 
 
 class ProjetoOut(ORMModel):
@@ -157,6 +177,7 @@ class ValidacaoOut(ORMModel):
 # ---------- Transações ----------
 class CompraEntrada(BaseModel):
     credito_id: int = Field(gt=0)
+    preco_tonelada: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
 
 
 class CreditoResumo(ORMModel):
