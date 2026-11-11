@@ -125,7 +125,7 @@ export default function CreditoDetalhes() {
             <ol>
               <Etapa feita titulo="Geração registrada" detalhe={dataHora(c.criado_em)} />
               <Etapa feita={c.status !== 'PENDENTE'} titulo={c.status === 'REJEITADO' ? 'Rejeitado na validação' : 'Validado por auditor'} detalhe={v && dataHora(v.criado_em)} />
-              <Etapa feita={c.a_venda || c.status === 'VENDIDO'} titulo="Ofertado no marketplace" />
+              <Etapa feita={c.a_venda || c.status === 'VENDIDO'} titulo={c.status === 'VENDIDO' ? 'Ofertado no marketplace' : 'À venda no marketplace'} detalhe={c.status === 'VALIDADO' && !c.a_venda ? 'Sem oferta ativa no momento' : undefined} />
               <Etapa feita={c.status === 'VENDIDO'} titulo="Vendido" detalhe={t && dataHora(t.criado_em)} ultima />
             </ol>
           </Card>
