@@ -98,7 +98,7 @@ export default function Auditoria() {
             <div className="mb-6 grid gap-4 sm:grid-cols-3">
               <Stat label="Última auditoria" valor={historico.dados[0].integro ? 'Íntegra' : 'Divergente'} detalhe={dataHora(historico.dados[0].criado_em)} icone="escudo" tom={historico.dados[0].integro ? 'verde' : 'ambar'} />
               <Stat label="Registros verificados" valor={historico.dados[0].total_registros} icone="cadeia" tom="azul" />
-              <Stat label="Auditorias executadas" valor={historico.dados.length} icone="relogio" tom="violeta" />
+              <Stat label="Divergências na última" valor={historico.dados[0].divergencias} icone="relogio" tom="violeta" />
             </div>
           )}
           <Card title="Auditorias recentes">
