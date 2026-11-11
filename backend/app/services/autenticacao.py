@@ -1,0 +1,49 @@
+import time
+from collections import defaultdict, deque
+
+from sqlalchemy.orm import Session
+
+from app.auth.security import criar_token, hash_senha, verificar_senha
+from app.config import get_settings
+from app.core.erros import LimiteExcedido, NaoAutenticado
+from app.models import Usuario
+from app.repositories.usuarios import buscar_por_email
+
+_tentativas: dict[str, deque] = defaultdict(deque)
+# Hash fixo para equalizar o tempo de resposta quando o e-mail não existe.
+_HASH_FICTICIO = hash_senha("senha-ficticia-para-tempo-constante")
+
+
+def _checar_limite(chave: str) -> None:
+    s = get_settings()
+    agora = time.monotonic()
+    fila = _tentativas[chave]
+    while fila and agora - fila[0] > s.login_janela_segundos:
+        fila.popleft()
+    if len(fila) >= s.login_max_tentativas:
+        raise LimiteExcedido("Muitas tentativas de login. Tente novamente mais tarde.")
+
+
+def limpar_tentativas() -> None:
+    _tentativas.clear()
+
+
+def autenticar(db: Session, email: str, senha: str, origem: str) -> tuple[str, Usuario]:
+    """Valida credenciais com limite de tentativas por origem+e-mail. Retorna (token, usuário)."""
+    chave = f"{origem}:{email.lower()}"
+    _checar_limite(chave)
+    # A tentativa é contada antes da verificação para que requisições concorrentes não excedam o limite.
+    instante = time.monotonic()
+    _tentativas[chave].append(instante)
+    try:
+        usuario = buscar_por_email(db, email)
+    except Exception:
+        # Falha de infraestrutura (ex.: banco indisponível) não conta como tentativa de credencial.
+        if instante in _tentativas[chave]:
+            _tentativas[chave].remove(instante)
+        raise
+    senha_ok = verificar_senha(senha, usuario.senha_hash if usuario else _HASH_FICTICIO)
+    if not usuario or not senha_ok or not usuario.ativo:
+        raise NaoAutenticado("E-mail ou senha inválidos", "CREDENCIAIS_INVALIDAS")
+    _tentativas.pop(chave, None)
+    return criar_token(usuario.id, usuario.perfil), usuario

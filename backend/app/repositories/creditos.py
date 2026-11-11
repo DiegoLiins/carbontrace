@@ -1,7 +1,7 @@
-from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.erros import NaoEncontrado
 from app.models import Credito
 
 
@@ -11,5 +11,5 @@ def obter_credito(db: Session, credito_id: int, bloquear: bool = False) -> Credi
         consulta = consulta.with_for_update()
     credito = db.execute(consulta).unique().scalar_one_or_none()
     if not credito:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Crédito não encontrado")
+        raise NaoEncontrado("Crédito não encontrado")
     return credito

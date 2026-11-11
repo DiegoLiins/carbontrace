@@ -5,11 +5,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
-from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
 
+from app.auth.security import hash_senha
 from app.config import get_settings
 from app.core.database import SessionLocal
-from app.core.security import hash_senha
+from app.core.erros import ErroAplicacao, NaoAutenticado
 from app.models import Perfil, Usuario
 from app.routes import (
     auditoria,
@@ -75,14 +76,27 @@ async def cabecalhos_seguranca(request: Request, call_next):
     return resposta
 
 
+@app.exception_handler(ErroAplicacao)
+async def erro_aplicacao(_: Request, exc: ErroAplicacao):
+    cabecalhos = {"WWW-Authenticate": "Bearer"} if isinstance(exc, NaoAutenticado) else None
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.mensagem, "codigo": exc.codigo}, headers=cabecalhos)
+
+
+# Códigos do cliente MySQL para falha de conexão (servidor fora do ar, conexão perdida).
+ERROS_CONEXAO_MYSQL = {2002, 2003, 2005, 2006, 2013, 2055}
+
+
 @app.exception_handler(DBAPIError)
 async def erro_banco(_: Request, exc: DBAPIError):
     # Triggers de imutabilidade usam SQLSTATE 45000 (código MySQL 1644).
     codigo = getattr(exc.orig, "args", [None])[0]
     if codigo == 1644:
-        return JSONResponse(status_code=409, content={"detail": str(exc.orig.args[1])})
+        return JSONResponse(status_code=409, content={"detail": str(exc.orig.args[1]), "codigo": "REGISTRO_IMUTAVEL"})
+    if exc.connection_invalidated or (isinstance(exc, OperationalError) and codigo in ERROS_CONEXAO_MYSQL):
+        logger.error("Banco de dados indisponível: %s", exc.orig)
+        return JSONResponse(status_code=503, content={"detail": "Banco de dados indisponível. Tente novamente em instantes.", "codigo": "BANCO_INDISPONIVEL"})
     logger.exception("Erro de banco de dados")
-    return JSONResponse(status_code=500, content={"detail": "Erro interno ao acessar o banco de dados"})
+    return JSONResponse(status_code=500, content={"detail": "Erro interno ao acessar o banco de dados", "codigo": "ERRO_BANCO"})
 
 
 for r in (auth, usuarios, projetos, creditos, transacoes, auditoria, relatorios, dashboard):

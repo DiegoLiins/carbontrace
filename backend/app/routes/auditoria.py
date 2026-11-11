@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.deps import exigir_perfis, usuario_atual
 from app.core.database import get_db
-from app.core.deps import exigir_perfis, usuario_atual
 from app.core.hashing import HASH_GENESIS
 from app.models import AuditoriaHash, Perfil, RegistroHash, Usuario
 from app.schemas import AuditoriaOut, VerificacaoRegistroOut

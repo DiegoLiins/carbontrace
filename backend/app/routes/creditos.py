@@ -5,8 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth.deps import exigir_perfis, usuario_atual
 from app.core.database import get_db
-from app.core.deps import exigir_perfis, usuario_atual
 from app.core.hashing import payload_credito, payload_validacao, sha256_payload
 from app.models import (
     Credito,

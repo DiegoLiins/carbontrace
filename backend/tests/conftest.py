@@ -110,8 +110,8 @@ def criar_usuario(client):
     contador = {"n": 0}
 
     def _criar(perfil: str, nome: str | None = None) -> dict:
+        from app.auth.security import hash_senha
         from app.core.database import SessionLocal
-        from app.core.security import hash_senha
         from app.models import Usuario
 
         contador["n"] += 1

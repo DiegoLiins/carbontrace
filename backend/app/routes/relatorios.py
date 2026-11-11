@@ -7,8 +7,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.auth.deps import usuario_atual
 from app.core.database import get_db
-from app.core.deps import usuario_atual
 from app.models import Credito, Projeto, StatusCredito, TipoProjeto, Usuario, agora_utc
 from app.schemas import LinhaRelatorioAno, LinhaRelatorioProjeto, RelatorioCO2Out
 

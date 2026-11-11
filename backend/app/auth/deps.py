@@ -1,12 +1,13 @@
 from collections.abc import Callable
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.auth.security import decodificar_token
 from app.core.database import get_db
-from app.core.security import decodificar_token
+from app.core.erros import AcessoNegado, NaoAutenticado
 from app.models import Perfil, Usuario
 from app.repositories.usuarios import buscar_por_id
 
@@ -17,11 +18,7 @@ def usuario_atual(
     cred: HTTPAuthorizationCredentials | None = Depends(bearer),
     db: Session = Depends(get_db),
 ) -> Usuario:
-    nao_autenticado = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Não autenticado",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    nao_autenticado = NaoAutenticado("Não autenticado")
     if cred is None or cred.scheme.lower() != "bearer":
         raise nao_autenticado
     try:
@@ -40,7 +37,7 @@ def exigir_perfis(*perfis: Perfil) -> Callable[..., Usuario]:
 
     def verificador(usuario: Usuario = Depends(usuario_atual)) -> Usuario:
         if usuario.perfil not in permitidos:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso negado para este perfil")
+            raise AcessoNegado("Acesso negado para este perfil")
         return usuario
 
     return verificador

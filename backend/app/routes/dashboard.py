@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.auth.deps import usuario_atual
 from app.core.database import get_db
-from app.core.deps import usuario_atual
 from app.models import (
     AuditoriaHash,
     Credito,

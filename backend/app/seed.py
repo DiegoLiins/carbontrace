@@ -9,8 +9,8 @@ from decimal import Decimal
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app.auth.security import hash_senha
 from app.core.database import SessionLocal
-from app.core.security import hash_senha
 from app.main import app
 from app.models import Usuario
 
