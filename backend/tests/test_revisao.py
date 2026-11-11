@@ -48,3 +48,20 @@ def test_producao_exige_segredos():
     with pytest.raises(ValidationError):
         Settings(environment="production", jwt_secret="x" * 40, admin_senha="Admin@12345")
     assert Settings(environment="production", jwt_secret="x" * 40, admin_senha="Outra@Senha1")
+
+
+def test_falha_do_banco_nao_consome_tentativas_de_login(client, criar_usuario, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import Session
+
+    u = criar_usuario("COMPRADOR")
+    original = Session.execute
+
+    def falhar(self, *a, **k):
+        raise OperationalError("SELECT", {}, Exception("banco indisponível"))
+
+    monkeypatch.setattr(Session, "execute", falhar)
+    for _ in range(6):
+        assert client.post("/api/auth/login", json={"email": u["email"], "senha": "Senha@123"}).status_code >= 500
+    monkeypatch.setattr(Session, "execute", original)
+    assert client.post("/api/auth/login", json={"email": u["email"], "senha": "Senha@123"}).status_code == 200

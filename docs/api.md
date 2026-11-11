@@ -20,7 +20,7 @@ Base: `/api`. Documentação interativa (OpenAPI/Swagger): `/api/docs`. Autentic
 | POST | `/creditos/{id}/validar` | Auditor | Aprovar/rejeitar (`{"resultado": "APROVADO", "parecer": "..."}`) |
 | POST | `/creditos/{id}/oferta` | proprietário | Ofertar (`{"preco_tonelada": "50.00"}`) |
 | DELETE | `/creditos/{id}/oferta` | proprietário | Retirar oferta |
-| POST | `/transacoes` | Comprador | Comprar (`{"credito_id": 1}`) |
+| POST | `/transacoes` | Comprador | Comprar (`{"credito_id": 1, "preco_tonelada": "50.00"}`; com `preco_tonelada` informado, preço divergente da oferta atual retorna 409) |
 | GET | `/transacoes` · `/transacoes/{id}` | autenticado (escopo por perfil) | Listar / detalhar |
 | POST | `/auditoria/hash` | Auditor, Admin | Executar auditoria completa |
 | GET | `/auditoria/hash` · `/auditoria/hash/{id}` | Auditor, Admin | Histórico |
