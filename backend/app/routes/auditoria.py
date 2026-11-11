@@ -1,11 +1,12 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.deps import exigir_perfis, usuario_atual
 from app.core.database import get_db
+from app.core.erros import NaoEncontrado
 from app.core.hashing import HASH_GENESIS
 from app.models import AuditoriaHash, Perfil, RegistroHash, Usuario
 from app.schemas import AuditoriaOut, VerificacaoRegistroOut
@@ -34,7 +35,7 @@ def historico(
 def detalhar(auditoria_id: int, db: Session = Depends(get_db), _: Usuario = Depends(auditor_ou_admin)):
     auditoria = db.get(AuditoriaHash, auditoria_id)
     if not auditoria:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Auditoria não encontrada")
+        raise NaoEncontrado("Auditoria não encontrada")
     return auditoria
 
 
@@ -71,7 +72,7 @@ def verificar(
         select(RegistroHash).where(RegistroHash.entidade == entidade, RegistroHash.entidade_id == entidade_id)
     ).scalar_one_or_none()
     if not elo:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Registro não encontrado na cadeia de HASH")
+        raise NaoEncontrado("Registro não encontrado na cadeia de HASH")
     anterior = db.execute(
         select(RegistroHash).where(RegistroHash.id < elo.id).order_by(RegistroHash.id.desc()).limit(1)
     ).scalar_one_or_none()

@@ -62,7 +62,7 @@ carbontrace/
 
 ## Arquitetura técnica
 
-> **Situação:** proposta apresentada ao Diego e **aguardando aprovação**. Os itens marcados como *(a aplicar)* ainda não estão refletidos no código. Nenhum deles cria ou altera tabelas, colunas, migrations ou outras estruturas de banco.
+> **Situação:** aplicada (etapa de preparação da integração). Onde ainda houver pendência, ela está indicada na tabela. Nada aqui cria ou altera tabelas, colunas, migrations ou outras estruturas de banco.
 
 ### Backend (FastAPI) — camadas
 
@@ -73,12 +73,12 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 
 | Pasta (`backend/app/`) | Responsabilidade | Não deve |
 |---|---|---|
-| `routes/` | Um arquivo por recurso. Declara rota, `response_model`, status HTTP, dependências de autenticação/perfil e chama **um** serviço | Conter regra de negócio, consultas SQL ou `commit` *(a aplicar: hoje parte da regra está nas rotas)* |
+| `routes/` | Um arquivo por recurso. Declara rota, `response_model`, status HTTP, dependências de autenticação/perfil e chama **um** serviço | Conter regra de negócio, consultas SQL ou `commit` *(aplicado em auth, usuários, projetos, créditos e transações; relatórios, dashboard e auditoria ainda têm consultas de leitura nas rotas)* |
 | `schemas/` | Contratos Pydantic de entrada/saída e validação de dados recebidos | Acessar banco |
 | `services/` | Regras de negócio (RF02–RF09), fronteira transacional (`commit`/`rollback`), concorrência (`FOR UPDATE`), cadeia de HASH. Lança erros de domínio | Conhecer `Request`/`HTTPException` |
 | `repositories/` | Consultas SQLAlchemy reutilizáveis (buscar, listar com filtros, bloquear) | Decidir regra de negócio ou fazer `commit` |
 | `models/` | Mapeamento ORM do schema **fornecido pelo responsável pelo banco** (hoje provisório) | Definir estrutura nova de banco |
-| `auth/` | Hash de senha (bcrypt), JWT, `usuario_atual`, `exigir_perfis` *(a aplicar: hoje em `core/security.py` e `core/deps.py`)* | — |
+| `auth/` | Hash de senha (bcrypt), JWT, `usuario_atual`, `exigir_perfis` | — |
 | `config/` | `Settings` lidas de variáveis de ambiente / `.env` | Conter credenciais reais |
 | `core/` | Infraestrutura transversal: sessão do banco, erros e handlers, HASH canônico, logging | Regra de negócio |
 
@@ -136,9 +136,9 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 
 ### Tratamento de erros
 
-- Corpo de erro padronizado: `{"detail": "<mensagem em português>", "codigo": "<CODIGO_ESTAVEL>"}`. O campo `detail` é mantido para compatibilidade com o frontend; `codigo` é *(a aplicar)*.
-- Serviços lançam exceções de domínio de `core/erros.py` *(a aplicar)*: `NaoEncontrado` (404), `AcessoNegado` (403), `RegraViolada` (400), `Conflito` (409). Um handler global as converte em HTTP.
-- Erros do banco: trigger (`SQLSTATE 45000`/1644) → 409; `IntegrityError` → 409; banco indisponível (`OperationalError`) → 503 *(a aplicar)*; demais → 500 com log, sem detalhes internos na resposta.
+- Corpo de erro padronizado: `{"detail": "<mensagem em português>", "codigo": "<CODIGO_ESTAVEL>"}`. O campo `detail` é mantido para compatibilidade com o frontend.
+- Serviços lançam exceções de domínio de `core/erros.py`: `NaoEncontrado` (404), `AcessoNegado` (403), `RegraViolada` (400), `Conflito` (409). Um handler global as converte em HTTP.
+- Erros do banco: trigger (`SQLSTATE 45000`/1644) → 409; `IntegrityError` → 409; banco indisponível (erros de conexão MySQL) → 503; demais → 500 com log, sem detalhes internos na resposta.
 - Frontend: `services/api.ts` converte respostas em `ApiError(status, mensagem)`; `401` encerra a sessão; páginas exibem a mensagem do `detail`.
 
 ### Documentação

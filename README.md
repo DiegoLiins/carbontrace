@@ -17,7 +17,7 @@ O frontend **nunca** acessa o MySQL: toda operação passa pela API (`/api`).
 | `frontend/` | SPA React + TypeScript (`src/assets`, `components`, `pages`, `layouts`, `hooks`, `services`, `types`, `utils`), Nginx para produção |
 | `backend/` | API FastAPI (`app/config`, `core`, `routes`, `schemas`, `services`, `repositories`, `models`, `main.py`), testes em `tests/`, `requirements.txt` |
 | `database/` | Artefatos do banco. Hoje contém apenas o **schema provisório** `init.sql`, usado no protótipo e nos testes. **Não é o banco oficial** (ver [`database/README.md`](database/README.md)) |
-| `docs/` | Documentação técnica (arquitetura, API, contrato de integração, critérios de CO₂, segurança, deploy OCI) |
+| `docs/` | Documentação técnica (arquitetura, API, preparação da integração com o banco, contrato de integração, critérios de CO₂, segurança, deploy OCI) |
 | `tests/` | Testes entre serviços (`smoke.sh` do ambiente Docker) |
 | `docker-compose.yml` | Ambiente local (MySQL provisório + API + Web) |
 | `docker-compose.oci.yml` | API/Web na OCI com banco externo (não implantado) |

@@ -13,9 +13,10 @@
 |---|---|
 | `config/settings.py` | Configuração via variáveis de ambiente / `.env` (`pydantic-settings` + `python-dotenv`) |
 | `core/database.py` | Engine/sessões SQLAlchemy (pool com `pre_ping`) |
-| `core/security.py` | bcrypt e JWT (HS256) |
+
 | `core/hashing.py` | Serialização canônica e SHA-256 dos registros protegidos |
-| `core/deps.py` | Autenticação (`usuario_atual`) e autorização (`exigir_perfis`) |
+| `auth/` | Senhas (bcrypt), JWT, `usuario_atual` e `exigir_perfis` |
+| `core/erros.py` | Erros de domínio convertidos em HTTP (`{"detail", "codigo"}`) |
 | `models/` | Mapeamento ORM das tabelas (schema provisório), um módulo por domínio |
 | `schemas/` | Contratos de entrada/saída (Pydantic v2), um módulo por domínio |
 | `repositories/` | Consultas reutilizáveis (usuários, projetos, créditos) |
