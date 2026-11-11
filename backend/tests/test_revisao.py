@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings
+from app.config import Settings
 
 
 def test_dashboard_nao_expoe_transacoes_alheias(client, criar_usuario, cenario):
@@ -44,10 +44,12 @@ def test_senha_acima_de_72_bytes_rejeitada(client):
 
 def test_producao_exige_segredos():
     with pytest.raises(ValidationError):
-        Settings(environment="production", jwt_secret="troque-este-segredo-em-producao", admin_senha="Outra@Senha1")
+        Settings(app_env="production", secret_key="troque-este-segredo-em-producao", admin_senha="Outra@Senha1")
     with pytest.raises(ValidationError):
-        Settings(environment="production", jwt_secret="x" * 40, admin_senha="Admin@12345")
-    assert Settings(environment="production", jwt_secret="x" * 40, admin_senha="Outra@Senha1")
+        Settings(app_env="production", secret_key="x" * 40, admin_senha="Admin@12345")
+    with pytest.raises(ValidationError):
+        Settings(app_env="development", database_user="root")
+    assert Settings(app_env="production", secret_key="x" * 40, admin_senha="Outra@Senha1")
 
 
 def test_falha_do_banco_nao_consome_tentativas_de_login(client, criar_usuario, monkeypatch):

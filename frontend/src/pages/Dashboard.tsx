@@ -1,8 +1,8 @@
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Alert, Badge, Card, PageHeader, Stat, Vazio } from '../components/ui'
-import { dataHora, moeda, numero, STATUS_CREDITO, TIPOS, toneladas } from '../lib/format'
-import type { Dashboard as D, StatusCredito } from '../lib/types'
-import { useApi } from '../lib/useApi'
+import { dataHora, moeda, numero, STATUS_CREDITO, TIPOS, toneladas } from '../utils/format'
+import type { Dashboard as D, StatusCredito } from '../types'
+import { useApi } from '../hooks/useApi'
 
 const CORES_STATUS: Record<StatusCredito, string> = { PENDENTE: '#f59e0b', VALIDADO: '#10b981', REJEITADO: '#f43f5e', VENDIDO: '#0ea5e9' }
 const CORES = ['#059669', '#0ea5e9', '#f59e0b', '#8b5cf6', '#f43f5e', '#14b8a6', '#64748b']

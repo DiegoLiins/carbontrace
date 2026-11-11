@@ -1,12 +1,47 @@
+# Variáveis de ambiente (credenciais locais)
+.env
+.env.*
+!.env.example
+
 # Python
-__pycache__/
-*.pyc
 .venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
 .pytest_cache/
-# Node
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
 node_modules/
 dist/
-# Ambiente
-.env
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Logs
 *.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# IDEs e sistema operacional
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
 .DS_Store
+Thumbs.db
+
+# Temporários
+tmp/
+temp/
+*.tmp
+*.bak

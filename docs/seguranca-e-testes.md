@@ -6,8 +6,8 @@
 |---|---|
 | Senhas com bcrypt (salt por usuário) e política de força | `core/security.py`, `schemas.py` |
 | JWT HS256 com expiração; `sub` e `exp` obrigatórios; algoritmo fixo (rejeita `none`) | `core/security.py` |
-| Perfil sempre lido do banco (claim do token não concede privilégios) | `deps.py` |
-| Usuário desativado perde acesso imediatamente | `deps.py` |
+| Perfil sempre lido do banco (claim do token não concede privilégios) | `core/deps.py` |
+| Usuário desativado perde acesso imediatamente | `core/deps.py` |
 | RBAC por endpoint + verificação de propriedade (anti-IDOR) | `deps.exigir_perfis`, routers |
 | Autocadastro restrito a Vendedor/Comprador | `routers/auth.py` |
 | Limite de tentativas de login e resposta genérica (sem enumeração de e-mails) | `routers/auth.py` |

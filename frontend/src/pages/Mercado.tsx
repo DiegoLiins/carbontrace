@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Alert, Button, Card, Modal, PageHeader, Vazio } from '../components/ui'
-import { api } from '../lib/api'
-import { useAuth } from '../lib/useAuth'
-import { hashCurto, moeda, TIPOS, toneladas } from '../lib/format'
-import type { Credito } from '../lib/types'
-import { useApi } from '../lib/useApi'
+import { api } from '../services/api'
+import { useAuth } from '../hooks/useAuth'
+import { hashCurto, moeda, TIPOS, toneladas } from '../utils/format'
+import type { Credito } from '../types'
+import { useApi } from '../hooks/useApi'
 
 export default function Mercado() {
   const { usuario, tem } = useAuth()

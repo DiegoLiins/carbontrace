@@ -1,6 +1,4 @@
-from datetime import datetime, timedelta, timezone
 
-import jwt
 
 from tests.conftest import SENHA
 

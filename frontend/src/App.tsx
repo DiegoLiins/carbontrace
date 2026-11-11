@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import Layout from './components/Layout'
+import AppLayout from './layouts/AppLayout'
 import { Vazio } from './components/ui'
-import { AuthProvider } from './lib/auth'
-import { useAuth } from './lib/useAuth'
-import type { Perfil } from './lib/types'
+import { AuthProvider } from './components/AuthProvider'
+import { useAuth } from './hooks/useAuth'
+import type { Perfil } from './types'
 import Auditoria from './pages/Auditoria'
 import Creditos from './pages/Creditos'
 import Dashboard from './pages/Dashboard'
@@ -31,7 +31,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/registrar" element={<Registro />} />
-          <Route element={<Protegida><Layout /></Protegida>}>
+          <Route element={<Protegida><AppLayout /></Protegida>}>
             <Route index element={<Dashboard />} />
             <Route path="projetos" element={<Projetos />} />
             <Route path="creditos" element={<Creditos />} />

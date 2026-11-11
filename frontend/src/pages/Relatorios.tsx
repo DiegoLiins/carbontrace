@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Alert, Button, Card, PageHeader, Stat, Vazio } from '../components/ui'
-import { api, qs } from '../lib/api'
-import { useAuth } from '../lib/useAuth'
-import { dataHora, TIPOS, toneladas } from '../lib/format'
-import type { RelatorioCO2, TipoProjeto } from '../lib/types'
-import { useApi } from '../lib/useApi'
+import { api, qs } from '../services/api'
+import { useAuth } from '../hooks/useAuth'
+import { dataHora, TIPOS, toneladas } from '../utils/format'
+import type { RelatorioCO2, TipoProjeto } from '../types'
+import { useApi } from '../hooks/useApi'
 
 export default function Relatorios() {
   const { tem } = useAuth()

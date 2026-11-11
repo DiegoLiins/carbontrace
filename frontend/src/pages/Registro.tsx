@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Field } from '../components/ui'
-import { api } from '../lib/api'
-import { useAuth } from '../lib/useAuth'
+import { api } from '../services/api'
+import { useAuth } from '../hooks/useAuth'
 import { AuthShell } from './Login'
 
 export default function Registro() {

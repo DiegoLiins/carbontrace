@@ -7,11 +7,20 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
-from app.core.config import get_settings
+from app.config import get_settings
 from app.core.database import SessionLocal
 from app.core.security import hash_senha
 from app.models import Perfil, Usuario
-from app.routers import auditoria, auth, creditos, dashboard, projetos, relatorios, transacoes, usuarios
+from app.routes import (
+    auditoria,
+    auth,
+    creditos,
+    dashboard,
+    projetos,
+    relatorios,
+    transacoes,
+    usuarios,
+)
 
 logger = logging.getLogger("carbontrace")
 
@@ -80,6 +89,7 @@ for r in (auth, usuarios, projetos, creditos, transacoes, auditoria, relatorios,
     app.include_router(r.router, prefix="/api")
 
 
+@app.get("/health", tags=["Infra"])
 @app.get("/api/health", tags=["Infra"])
 def health():
     try:

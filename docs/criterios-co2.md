@@ -28,5 +28,5 @@
 
 ## Implementação
 
-- `backend/app/routers/relatorios.py` (`gerar_relatorio`) e `backend/app/routers/dashboard.py`.
+- `backend/app/routes/relatorios.py` (`gerar_relatorio`) e `backend/app/routes/dashboard.py`.
 - Teste: `backend/tests/test_fluxo.py` (verifica os totais após validação, rejeição e venda).

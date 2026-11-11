@@ -27,8 +27,13 @@ sudo usermod -aG docker $USER && newgrp docker
 ```bash
 git clone https://github.com/DiegoLiins/carbontrace.git && cd carbontrace
 cat > .env <<'ENV'
-DATABASE_URL=mysql+pymysql://carbontrace_app:<SENHA>@<IP_PRIVADO_MYSQL>:3306/carbontrace?charset=utf8mb4
-JWT_SECRET=<openssl rand -hex 32>
+APP_ENV=production
+SECRET_KEY=<openssl rand -hex 32>
+DATABASE_HOST=<IP_PRIVADO_MYSQL>
+DATABASE_PORT=3306
+DATABASE_NAME=carbontrace
+DATABASE_USER=carbontrace_app
+DATABASE_PASSWORD=<SENHA>
 JWT_EXPIRATION_MINUTES=60
 CORS_ORIGINS=http://<IP_PUBLICO_OU_DOMINIO>
 ADMIN_EMAIL=admin@carbontrace.com
@@ -37,7 +42,7 @@ ENV
 chmod 600 .env
 ```
 
-Com `ENVIRONMENT=production` (definido no `docker-compose.oci.yml`), a API **não inicia** se `JWT_SECRET` estiver ausente/curto (< 32 caracteres) ou se `ADMIN_SENHA` for a senha padrão.
+Com `APP_ENV=production` (definido no `docker-compose.oci.yml`), a API **não inicia** se `SECRET_KEY` estiver ausente/curta (< 32 caracteres) ou se `ADMIN_SENHA` for a senha padrão.
 
 O usuário `carbontrace_app` deve ter apenas `SELECT, INSERT, UPDATE` (ver [contrato](contrato-integracao.md)).
 

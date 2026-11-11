@@ -11,7 +11,15 @@ from app.core.hashing import (
     payload_validacao,
     sha256_payload,
 )
-from app.models import AuditoriaHash, Credito, RegistroHash, Transacao, Usuario, Validacao, agora_utc
+from app.models import (
+    AuditoriaHash,
+    Credito,
+    RegistroHash,
+    Transacao,
+    Usuario,
+    Validacao,
+    agora_utc,
+)
 
 ENTIDADES = {
     "CREDITO": (Credito, payload_credito),

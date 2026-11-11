@@ -4,12 +4,12 @@
 
 Este documento descreve **o que a API espera do banco**. A modelagem oficial (DER, 3FN, triggers, views, procedures, índices, privilégios, backup e monitoramento) é do responsável de Banco de Dados. O arquivo `db/init.sql` é apenas uma implementação provisória deste contrato para desenvolvimento e testes.
 
-Se o schema oficial usar nomes diferentes, ajuste apenas `backend/app/models.py` (mapeamento ORM); o restante da aplicação não precisa mudar.
+Se o schema oficial usar nomes diferentes, ajuste apenas `backend/app/models/` (mapeamento ORM); o restante da aplicação não precisa mudar.
 
 ## Conexão
 
 - MySQL 8.0+, InnoDB, `utf8mb4` / `utf8mb4_unicode_ci`, horário em UTC.
-- String de conexão: `DATABASE_URL=mysql+pymysql://<usuario>:<senha>@<host>:3306/carbontrace?charset=utf8mb4`.
+- Conexão configurada por `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` e `DATABASE_PASSWORD` (driver PyMySQL, `utf8mb4`). A API recusa o usuário `root`.
 - Usuário da aplicação com privilégios mínimos: `SELECT, INSERT, UPDATE` em todas as tabelas; **sem** `DELETE`, `DROP`, `ALTER`, `TRIGGER` ou `SUPER`.
 
 ## Tabelas e colunas utilizadas

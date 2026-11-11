@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Alert, Badge, Button, Card, Field, Modal, PageHeader, Vazio } from '../components/ui'
-import { api, qs } from '../lib/api'
-import { useAuth } from '../lib/useAuth'
-import { dataHora, hashCurto, moeda, STATUS_CREDITO, toneladas } from '../lib/format'
-import type { Credito, Projeto, StatusCredito, Validacao } from '../lib/types'
-import { useApi } from '../lib/useApi'
+import { api, qs } from '../services/api'
+import { useAuth } from '../hooks/useAuth'
+import { dataHora, hashCurto, moeda, STATUS_CREDITO, toneladas } from '../utils/format'
+import type { Credito, Projeto, StatusCredito, Validacao } from '../types'
+import { useApi } from '../hooks/useApi'
 
 type Acao = { tipo: 'gerar' } | { tipo: 'validar'; credito: Credito } | { tipo: 'ofertar'; credito: Credito } | { tipo: 'detalhe'; credito: Credito }
 

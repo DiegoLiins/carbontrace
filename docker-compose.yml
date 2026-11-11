@@ -1,18 +1,20 @@
-# Ambiente completo local: MySQL (schema provisório) + API FastAPI + Frontend (Nginx).
+# Ambiente local de desenvolvimento: MySQL (schema PROVISÓRIO) + API FastAPI + Frontend (Nginx).
+# Variáveis lidas do arquivo .env na raiz (veja .env.example).
 services:
   mysql:
     image: mysql:8.0
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-carbontrace}
-      MYSQL_USER: ${MYSQL_USER:-carbontrace}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-carbontrace}
+      MYSQL_DATABASE: ${DATABASE_NAME:-carbontrace}
+      MYSQL_USER: ${DATABASE_USER:-carbontrace}
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD:-carbontrace}
       TZ: UTC
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      # Schema provisório; será substituído pelos scripts oficiais do responsável pelo banco.
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     ports:
       - "127.0.0.1:3306:3306"
     healthcheck:
@@ -25,12 +27,17 @@ services:
     build: ./backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-carbontrace}:${MYSQL_PASSWORD:-carbontrace}@mysql:3306/${MYSQL_DATABASE:-carbontrace}?charset=utf8mb4
-      JWT_SECRET: ${JWT_SECRET:-troque-este-segredo-em-producao}
-      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-}
+      DATABASE_HOST: mysql
+      DATABASE_PORT: 3306
+      DATABASE_NAME: ${DATABASE_NAME:-carbontrace}
+      DATABASE_USER: ${DATABASE_USER:-carbontrace}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-carbontrace}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@carbontrace.com}
-      ADMIN_SENHA: ${ADMIN_SENHA:-Admin@12345}
+      ADMIN_SENHA: ${ADMIN_SENHA:-}
     depends_on:
       mysql:
         condition: service_healthy

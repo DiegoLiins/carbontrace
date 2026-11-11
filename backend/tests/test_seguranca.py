@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -14,7 +15,7 @@ def test_rotas_exigem_autenticacao(client, metodo, rota):
     assert getattr(client, metodo)(rota).status_code == 401
 
 
-def _token(payload, segredo="segredo-de-testes", alg="HS256"):
+def _token(payload, segredo=os.environ["SECRET_KEY"], alg="HS256"):
     return jwt.encode(payload, segredo, algorithm=alg)
 
 

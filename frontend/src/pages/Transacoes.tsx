@@ -1,8 +1,8 @@
 import { Alert, Card, PageHeader, Vazio } from '../components/ui'
-import { useAuth } from '../lib/useAuth'
-import { dataHora, hashCurto, moeda, toneladas } from '../lib/format'
-import type { Transacao } from '../lib/types'
-import { useApi } from '../lib/useApi'
+import { useAuth } from '../hooks/useAuth'
+import { dataHora, hashCurto, moeda, toneladas } from '../utils/format'
+import type { Transacao } from '../types'
+import { useApi } from '../hooks/useApi'
 
 export default function Transacoes() {
   const { tem } = useAuth()

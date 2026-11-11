@@ -1,4 +1,4 @@
-"""Testes de integração executados contra um MySQL real (o mesmo schema de db/init.sql)."""
+"""Testes de integração executados contra um MySQL real (o mesmo schema de database/init.sql)."""
 
 import os
 import re
@@ -14,13 +14,18 @@ _admin = make_url(ADMIN_URL)
 # A API roda nos testes com um usuário sem privilégios administrativos (apenas SELECT, INSERT, UPDATE);
 # o usuário administrativo é usado somente para criar/destruir o banco de testes e simular adulterações.
 APP_USER, APP_SENHA = "ct_app_test", "ct_app_test"
-os.environ["DATABASE_URL"] = _admin.set(
-    username=APP_USER, password=APP_SENHA, database=TEST_DB, query={"charset": "utf8mb4"}
-).render_as_string(hide_password=False)
-os.environ.setdefault("JWT_SECRET", "segredo-de-testes")
+os.environ.update({
+    "APP_ENV": "development",
+    "DATABASE_HOST": _admin.host or "localhost",
+    "DATABASE_PORT": str(_admin.port or 3306),
+    "DATABASE_NAME": TEST_DB,
+    "DATABASE_USER": APP_USER,
+    "DATABASE_PASSWORD": APP_SENHA,
+})
+os.environ["SECRET_KEY"] = "segredo-de-testes-com-no-minimo-32-caracteres"
 os.environ.setdefault("LOGIN_MAX_TENTATIVAS", "5")
 
-INIT_SQL = Path(__file__).resolve().parents[2] / "db" / "init.sql"
+INIT_SQL = Path(__file__).resolve().parents[2] / "database" / "init.sql"
 TABELAS = ["auditorias_hash", "registros_hash", "transacoes", "validacoes", "creditos", "projetos", "usuarios"]
 
 
@@ -75,7 +80,7 @@ def limpar_banco():
         for t in TABELAS:
             cur.execute(f"TRUNCATE TABLE {t}")
         cur.execute("SET FOREIGN_KEY_CHECKS=1")
-    from app.routers.auth import limpar_tentativas
+    from app.routes.auth import limpar_tentativas
 
     limpar_tentativas()
     yield

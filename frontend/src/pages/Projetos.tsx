@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Alert, Badge, Button, Card, Field, Modal, PageHeader, Vazio } from '../components/ui'
-import { api, qs } from '../lib/api'
-import { useAuth } from '../lib/useAuth'
-import { numero, TIPOS } from '../lib/format'
-import type { Projeto, TipoProjeto } from '../lib/types'
-import { useApi } from '../lib/useApi'
+import { api, qs } from '../services/api'
+import { useAuth } from '../hooks/useAuth'
+import { numero, TIPOS } from '../utils/format'
+import type { Projeto, TipoProjeto } from '../types'
+import { useApi } from '../hooks/useApi'
 
 const VAZIO = { nome: '', descricao: '', tipo: 'REFLORESTAMENTO' as TipoProjeto, localizacao: '', metodologia: '', area_hectares: '' }
 

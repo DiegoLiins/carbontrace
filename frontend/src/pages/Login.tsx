@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Alert, Button, Field } from '../components/ui'
-import { useAuth } from '../lib/useAuth'
+import { useAuth } from '../hooks/useAuth'
 
 export function AuthShell({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (

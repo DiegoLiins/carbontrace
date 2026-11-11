@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Alert, Badge, Button, Card, Field, PageHeader, Vazio } from '../components/ui'
-import { api } from '../lib/api'
-import { useAuth } from '../lib/useAuth'
-import { dataHora, hashCurto } from '../lib/format'
-import type { Auditoria as A, EloCadeia, Verificacao } from '../lib/types'
-import { useApi } from '../lib/useApi'
+import { api } from '../services/api'
+import { useAuth } from '../hooks/useAuth'
+import { dataHora, hashCurto } from '../utils/format'
+import type { Auditoria as A, EloCadeia, Verificacao } from '../types'
+import { useApi } from '../hooks/useApi'
 
 export default function Auditoria() {
   const { tem } = useAuth()

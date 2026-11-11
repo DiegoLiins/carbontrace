@@ -1,6 +1,6 @@
 # Produção na Oracle Cloud: apenas a API (e opcionalmente o frontend).
 # O MySQL é hospedado separadamente na OCI pelo responsável de Banco de Dados
-# (MySQL HeatWave ou VM dedicada). Configure DATABASE_URL no arquivo .env.
+# (MySQL HeatWave ou VM dedicada). Configure DATABASE_HOST, DATABASE_NAME, DATABASE_USER e DATABASE_PASSWORD no .env.
 services:
   backend:
     build: ./backend
@@ -8,7 +8,7 @@ services:
     restart: always
     env_file: .env
     environment:
-      ENVIRONMENT: production
+      APP_ENV: production
     ports:
       - "8000:8000"
     logging:

@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Alert, Badge, Button, Card, Field, Modal, PageHeader } from '../components/ui'
-import { api } from '../lib/api'
-import { useAuth } from '../lib/useAuth'
-import { dataHora, PERFIS } from '../lib/format'
-import type { Perfil, Usuario } from '../lib/types'
-import { useApi } from '../lib/useApi'
+import { api } from '../services/api'
+import { useAuth } from '../hooks/useAuth'
+import { dataHora, PERFIS } from '../utils/format'
+import type { Perfil, Usuario } from '../types'
+import { useApi } from '../hooks/useApi'
 
 export default function Usuarios() {
   const { usuario: eu } = useAuth()

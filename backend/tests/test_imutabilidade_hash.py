@@ -83,9 +83,10 @@ def test_auditoria_detecta_quebra_da_cadeia(client, vendido, sql):
 
 def test_api_traduz_erro_de_trigger_para_409(client, vendido, sql):
     """Se uma alteração proibida chegar ao banco, o trigger barra e a API responde 409 (não 500)."""
+    from sqlalchemy import text
+
     from app.core.database import SessionLocal
     from app.main import app
-    from sqlalchemy import text
 
     @app.get("/api/_teste_trigger")
     def _forcar():

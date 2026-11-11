@@ -2,6 +2,64 @@
 
 Este arquivo fixa as regras que valem em **todas** as etapas do desenvolvimento. Qualquer pessoa (ou agente) que trabalhe no repositório deve lê-lo antes de começar.
 
+## Objetivo
+
+O CarbonTrace é uma plataforma acadêmica voltada ao mercado de carbono e à comercialização de créditos ambientais: cadastro de usuários, gerenciamento de projetos ambientais, geração e validação de créditos, compra e venda, auditoria de integridade por HASH, relatórios ambientais e dashboard.
+
+## Requisitos funcionais
+
+| Código | Requisito |
+|---|---|
+| RF01 | Cadastrar usuários e definir os perfis Administrador, Vendedor, Comprador e Auditor |
+| RF02 | Cadastrar projetos contribuintes para a redução de carbono |
+| RF03 | Registrar a geração de créditos por projeto |
+| RF04 | Registrar transações de compra e venda de créditos |
+| RF05 | Permitir a validação dos créditos pelo auditor |
+| RF06 | Impedir vendas do mesmo crédito mais de uma vez |
+| RF07 | Verificar a integridade de HASH a partir de auditoria em código |
+| RF08 | Gerar relatórios de toneladas de CO₂ evitadas |
+| RF09 | Disponibilizar um dashboard |
+
+## Requisitos não funcionais
+
+| Código | Requisito |
+|---|---|
+| RNF01 | Imutabilidade com triggers que bloqueiam alteração e exclusão de registros protegidos no banco |
+| RNF02 | Segurança com perfis e autorizações |
+| RNF03 | Hospedagem do banco de dados e da API na Oracle Cloud |
+| RNF04 | Backup e recuperação do banco de dados |
+| RNF05 | Monitoramento de desempenho das consultas |
+
+## Arquitetura
+
+```
+React (frontend)  →  FastAPI (backend)  →  MySQL (banco)  →  Oracle Cloud Infrastructure
+```
+
+O frontend nunca acessa o MySQL; toda operação passa pela API (`/api`).
+
+## Tecnologias
+
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Recharts, npm.
+- **Backend:** Python, FastAPI, Uvicorn, Pydantic, SQLAlchemy, PyMySQL, pydantic-settings/python-dotenv, bcrypt, PyJWT.
+- **Banco:** MySQL 8 (modelagem pelo responsável pelo banco).
+- **Infraestrutura:** Docker, Docker Compose, Git, GitHub (Actions), Oracle Cloud Infrastructure.
+
+## Estrutura de diretórios
+
+```
+carbontrace/
+├── frontend/          React + TS (src/assets, components, pages, layouts, hooks, services, types, utils)
+├── backend/
+│   ├── app/           config, core, routes, schemas, services, repositories, models, main.py
+│   ├── tests/         testes de integração e segurança (pytest + MySQL)
+│   └── requirements.txt
+├── database/          artefatos do banco (hoje apenas o schema PROVISÓRIO init.sql)
+├── docs/              documentação técnica
+├── tests/             testes entre serviços (smoke test do ambiente Docker)
+├── .env.example  .gitignore  README.md  PROJECT_CONTEXT.md  docker-compose.yml
+```
+
 ## Divisão de responsabilidades
 
 - **Aplicação (Diego):** ambiente, repositório, frontend, backend, autenticação/autorização, integração com MySQL, projetos, créditos, compra e venda, auditoria de HASH em código, dashboard, relatórios, testes, Docker, hospedagem da API na OCI e documentação técnica.
@@ -32,7 +90,7 @@ Este arquivo fixa as regras que valem em **todas** as etapas do desenvolvimento.
 
 | Item | Situação | Ação necessária |
 |---|---|---|
-| `db/init.sql` | **Provisório.** Foi criado antes da definição destas regras, apenas para o protótipo rodar e os testes executarem. Não é o banco oficial. | Substituir pelos scripts oficiais assim que entregues (regras 1 e 2). Não evoluir este arquivo sem autorização. |
+| `database/init.sql` | **Provisório.** Foi criado antes da definição destas regras, apenas para o protótipo rodar e os testes executarem. Não é o banco oficial. | Substituir pelos scripts oficiais assim que entregues (regras 1 e 2). Não evoluir este arquivo sem autorização. |
 | `docs/contrato-integracao.md` | **Rascunho** do que a aplicação precisa do banco, não é o contrato oficial. | Substituir/alinhar com `CONTRATO_BANCO_DE_DADOS.md`. |
 | Padrão de HASH (`backend/app/core/hashing.py`) | **Provisório** (SHA-256 sobre JSON canônico + encadeamento). Ainda não foi acordado com o responsável pelo banco. | Definir algoritmo, campos e formato em conjunto (regra 8) e ajustar o código. |
 | Dados de demonstração (`backend/app/seed.py`) | Nomes de usuários e projetos marcados com `[FICTÍCIO]`. | Remover após integração com dados reais (regra 14). |

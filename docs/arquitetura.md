@@ -11,15 +11,16 @@
 
 | Módulo | Responsabilidade |
 |---|---|
-| `core/config.py` | Configuração via variáveis de ambiente (`pydantic-settings`) |
+| `config/settings.py` | Configuração via variáveis de ambiente / `.env` (`pydantic-settings` + `python-dotenv`) |
 | `core/database.py` | Engine/sessões SQLAlchemy (pool com `pre_ping`) |
 | `core/security.py` | bcrypt e JWT (HS256) |
 | `core/hashing.py` | Serialização canônica e SHA-256 dos registros protegidos |
-| `models.py` | Mapeamento ORM das tabelas |
-| `schemas.py` | Contratos de entrada/saída (Pydantic v2) |
-| `deps.py` | Autenticação (`usuario_atual`) e autorização (`exigir_perfis`) |
+| `core/deps.py` | Autenticação (`usuario_atual`) e autorização (`exigir_perfis`) |
+| `models/` | Mapeamento ORM das tabelas (schema provisório), um módulo por domínio |
+| `schemas/` | Contratos de entrada/saída (Pydantic v2), um módulo por domínio |
+| `repositories/` | Consultas reutilizáveis (usuários, projetos, créditos) |
 | `services/ledger.py` | Cadeia de HASH e auditoria de integridade |
-| `routers/*` | Endpoints REST por domínio |
+| `routes/*` | Endpoints REST por domínio |
 | `seed.py` | Dados de demonstração |
 
 ## Ciclo de vida do crédito
@@ -49,9 +50,11 @@ Assim, mesmo que alguém com privilégios no banco desative os triggers e altere
 
 ## Frontend (`frontend/src`)
 
-- `lib/api.ts`: cliente HTTP (token Bearer, tratamento de erros, download de CSV).
-- `lib/auth.tsx`: contexto de autenticação e verificação de perfis.
-- `components/Layout.tsx`: navegação lateral filtrada por perfil.
+- `services/api.ts`: cliente HTTP (token Bearer, tratamento de erros, download de CSV).
+- `components/AuthProvider.tsx` + `hooks/useAuth.ts`: contexto de autenticação e verificação de perfis.
+- `hooks/useApi.ts`: carregamento de dados da API.
+- `layouts/AppLayout.tsx`: navegação lateral filtrada por perfil.
+- `types/`: tipos TypeScript dos contratos da API; `utils/format.ts`: formatação.
 - `pages/`: Dashboard, Projetos, Créditos, Mercado, Transações, Auditoria, Relatórios, Usuários, Login e Registro.
 
 ## Perfis e permissões
