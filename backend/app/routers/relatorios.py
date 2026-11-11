@@ -48,7 +48,7 @@ def gerar_relatorio(db: Session, condicoes: list) -> RelatorioCO2Out:
             toneladas_validadas=Decimal(r.validadas), toneladas_vendidas=Decimal(r.vendidas),
         )
         for r in db.execute(
-            base.add_columns(Projeto.id, Projeto.nome, Projeto.tipo, func.count(Credito.id).label("qtd"),
+            base.add_columns(Projeto.id, Projeto.nome, Projeto.tipo, qtd_validos.label("qtd"),
                              validadas.label("validadas"), vendidas.label("vendidas"))
             .group_by(Projeto.id, Projeto.nome, Projeto.tipo)
             .order_by(validadas.desc())

@@ -72,7 +72,7 @@ export default function Relatorios() {
             {r.por_projeto.length === 0 ? <Vazio>Sem dados.</Vazio> : (
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-slate-100">
-                  <thead><tr><th className="th">Projeto</th><th className="th">Tipo</th><th className="th">Créditos</th><th className="th">Evitadas</th><th className="th">Vendidas</th></tr></thead>
+                  <thead><tr><th className="th">Projeto</th><th className="th">Tipo</th><th className="th">Créditos validados</th><th className="th">Evitadas</th><th className="th">Vendidas</th></tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {r.por_projeto.map((l) => (
                       <tr key={l.projeto_id}>
