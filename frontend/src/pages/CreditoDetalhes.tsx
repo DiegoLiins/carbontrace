@@ -36,6 +36,10 @@ export default function CreditoDetalhes() {
   const validacao = useApi(c && c.status !== 'PENDENTE' ? `validacao-${id}` : null, () => creditosService.obterValidacao(id))
   const transacao = useApi(c?.status === 'VENDIDO' ? `transacao-credito-${id}` : null, async () => (await transacoesService.listar()).find((t) => t.credito.id === id) ?? null)
   const verificacao = useApi(`verificacao-${id}`, () => auditoriaService.verificar('CREDITO', id))
+  const v = validacao.dados
+  const t = transacao.dados
+  const verificacaoValidacao = useApi(v ? `verificacao-validacao-${v.id}` : null, () => auditoriaService.verificar('VALIDACAO', v!.id))
+  const verificacaoTransacao = useApi(t ? `verificacao-transacao-${t.id}` : null, () => auditoriaService.verificar('TRANSACAO', t!.id))
   const [acao, setAcao] = useState<Acao>(null)
   const [msg, setMsg] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null)
 
@@ -63,9 +67,6 @@ export default function CreditoDetalhes() {
       setMsg({ tipo: 'erro', texto: (e as Error).message })
     }
   }
-
-  const v = validacao.dados
-  const t = transacao.dados
 
   return (
     <>
@@ -139,6 +140,12 @@ export default function CreditoDetalhes() {
                 <div><p className="label">HASH armazenado</p><Hash valor={verificacao.dados.hash_armazenado} completo /></div>
                 <div><p className="label">HASH recalculado</p>{verificacao.dados.hash_recalculado ? <Hash valor={verificacao.dados.hash_recalculado} completo /> : '—'}</div>
                 <p className="text-xs text-slate-500">Encadeamento: {verificacao.dados.encadeamento_ok ? 'OK' : 'quebrado'}</p>
+                {[{ rotulo: 'Validação', r: verificacaoValidacao }, { rotulo: 'Transação', r: verificacaoTransacao }].filter((x) => x.r.dados || x.r.erro).map((x) => (
+                  <div key={x.rotulo} className="flex items-center justify-between border-t border-slate-100 pt-2 text-xs">
+                    <span className="text-slate-600">{x.rotulo} vinculada</span>
+                    {x.r.erro ? <span className="text-rose-700">{x.r.erro}</span> : <Badge valor={x.r.dados!.integro ? 'INTEGRO' : 'DIVERGENTE'}>{x.r.dados!.integro ? 'Íntegra' : 'Divergente'}</Badge>}
+                  </div>
+                ))}
               </div>
             )}
           </Card>
