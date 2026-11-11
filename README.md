@@ -46,7 +46,7 @@ cp .env.example .env      # preencha os valores (o .env é ignorado pelo Git)
 
 | Variável | Uso |
 |---|---|
-| `APP_ENV` | `development` ou `production`. Fora de `development`, a API exige `SECRET_KEY` (≥ 32 caracteres) e `ADMIN_SENHA` próprias |
+| `APP_ENV` | `development` ou `production`. Fora de `development`, a API exige `SECRET_KEY` (≥ 32 caracteres), `DATABASE_PASSWORD` e `ADMIN_SENHA` próprias |
 | `SECRET_KEY` | Assinatura dos tokens JWT. Em `development`, se vazia, é gerada uma chave temporária a cada start. Gere com `openssl rand -hex 32` |
 | `DATABASE_HOST` / `DATABASE_PORT` / `DATABASE_NAME` / `DATABASE_USER` / `DATABASE_PASSWORD` | Conexão MySQL. O usuário `root` é recusado pela API |
 | `CORS_ORIGINS`, `JWT_EXPIRATION_MINUTES`, `ADMIN_EMAIL`, `ADMIN_SENHA`, `MYSQL_ROOT_PASSWORD` | Opcionais (ver comentários no `.env.example`) |

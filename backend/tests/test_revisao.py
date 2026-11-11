@@ -46,10 +46,12 @@ def test_producao_exige_segredos():
     with pytest.raises(ValidationError):
         Settings(app_env="production", secret_key="troque-este-segredo-em-producao", admin_senha="Outra@Senha1")
     with pytest.raises(ValidationError):
-        Settings(app_env="production", secret_key="x" * 40, admin_senha="Admin@12345")
+        Settings(app_env="production", secret_key="x" * 40, admin_senha="Admin@12345", database_password="Senha@Banco1")
     with pytest.raises(ValidationError):
         Settings(app_env="development", database_user="root")
-    assert Settings(app_env="production", secret_key="x" * 40, admin_senha="Outra@Senha1")
+    with pytest.raises(ValidationError):
+        Settings(app_env="production", secret_key="x" * 40, admin_senha="Outra@Senha1", database_password="carbontrace")
+    assert Settings(app_env="production", secret_key="x" * 40, admin_senha="Outra@Senha1", database_password="Senha@Banco1")
 
 
 def test_falha_do_banco_nao_consome_tentativas_de_login(client, criar_usuario, monkeypatch):

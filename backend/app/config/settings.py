@@ -7,6 +7,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
 ADMIN_SENHA_PADRAO = "Admin@12345"
+# Mesmo padrão do MySQL local do docker-compose.yml (apenas desenvolvimento).
+DATABASE_PASSWORD_PADRAO = "carbontrace"
 
 logger = logging.getLogger("carbontrace")
 
@@ -26,7 +28,7 @@ class Settings(BaseSettings):
     database_port: int = 3306
     database_name: str = "carbontrace"
     database_user: str = "carbontrace"
-    database_password: str = ""
+    database_password: str = DATABASE_PASSWORD_PADRAO
 
     jwt_algorithm: str = "HS256"
     jwt_expiration_minutes: int = 60
@@ -51,6 +53,8 @@ class Settings(BaseSettings):
         else:
             if len(self.secret_key) < 32:
                 raise ValueError("Defina SECRET_KEY (mínimo 32 caracteres) fora do ambiente de desenvolvimento")
+            if self.database_password == DATABASE_PASSWORD_PADRAO:
+                raise ValueError("Defina DATABASE_PASSWORD fora do ambiente de desenvolvimento")
             if self.admin_senha == ADMIN_SENHA_PADRAO:
                 raise ValueError("Defina ADMIN_SENHA fora do ambiente de desenvolvimento")
         return self
