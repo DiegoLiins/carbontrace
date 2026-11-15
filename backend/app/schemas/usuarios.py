@@ -2,58 +2,66 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from app.models import (
-    Perfil,
-)
-from app.schemas.base import ORMModel, nao_nulo, validar_forca_senha
+from app.models import Perfil
+from app.schemas.base import ORMModel, nao_nulo, somente_digitos, validar_forca_senha
+from app.schemas.organizacoes import CertificadoraResumo, EmpresaCriacao, EmpresaResumo
 
 
 class UsuarioBase(BaseModel):
-    nome: str = Field(min_length=2, max_length=120)
+    nome: str = Field(min_length=2, max_length=150)
+    cpf: str
     email: EmailStr
+    senha: str = Field(min_length=8, max_length=72)
+
+    _cpf = field_validator("cpf")(somente_digitos(11, "O CPF"))
+    _senha = field_validator("senha")(validar_forca_senha)
 
     @field_validator("email")
     @classmethod
     def _email_tamanho(cls, v: str) -> str:
-        if len(v) > 160:
-            raise ValueError("O e-mail deve ter no máximo 160 caracteres")
+        if len(v) > 150:
+            raise ValueError("O e-mail deve ter no máximo 150 caracteres")
         return v
 
 
-
-
 class UsuarioRegistro(UsuarioBase):
-    senha: str = Field(min_length=8, max_length=72)
+    """Autocadastro: Vendedor ou Comprador, criando a empresa (status PENDENTE)."""
+
     perfil: Perfil = Perfil.COMPRADOR
+    empresa: EmpresaCriacao
 
-    _senha = field_validator("senha")(validar_forca_senha)
 
-
-class UsuarioCriacaoAdmin(UsuarioRegistro):
-    pass
+class UsuarioCriacaoAdmin(UsuarioBase):
+    perfil: Perfil
+    id_empresa: int | None = None
+    id_certificadora: int | None = None
 
 
 class UsuarioAtualizacao(BaseModel):
-    nome: str | None = Field(default=None, min_length=2, max_length=120)
+    nome: str | None = Field(default=None, min_length=2, max_length=150)
     perfil: Perfil | None = None
     ativo: bool | None = None
+    id_empresa: int | None = None
+    id_certificadora: int | None = None
 
     _sem_nulos = field_validator("nome", "perfil", "ativo")(nao_nulo)
 
 
-class UsuarioOut(ORMModel):
-    id: int
+class UsuarioResumo(ORMModel):
+    id_usuario: int
     nome: str
-    email: str
     perfil: Perfil
+
+
+class UsuarioOut(UsuarioResumo):
+    cpf: str
+    email: str
     ativo: bool
     criado_em: datetime | None = None
-
-
-class UsuarioResumo(ORMModel):
-    id: int
-    nome: str
-    perfil: Perfil
+    id_empresa: int | None = None
+    id_certificadora: int | None = None
+    empresa: EmpresaResumo | None = None
+    certificadora: CertificadoraResumo | None = None
 
 
 class LoginEntrada(BaseModel):

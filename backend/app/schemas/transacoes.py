@@ -3,30 +3,62 @@ from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.base import ORMModel
-from app.schemas.creditos import ProjetoResumo
+from app.models import ResultadoAuditoria
+from app.schemas.base import ORMModel, Preco, Quantidade
+from app.schemas.organizacoes import EmpresaResumo
 from app.schemas.usuarios import UsuarioResumo
 
 
 class CompraEntrada(BaseModel):
-    credito_id: int = Field(gt=0)
-    preco_tonelada: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
+    id_oferta: int
+    quantidade: Quantidade
+    preco_esperado: Preco
+
+
+class TransferenciaEntrada(BaseModel):
+    id_credito: int
+    id_empresa_destino: int
+    quantidade: Quantidade
+    descricao: str | None = Field(default=None, max_length=2000)
+
+
+class AuditoriaEntrada(BaseModel):
+    resultado: ResultadoAuditoria
+    parecer: str = Field(min_length=3, max_length=2000)
 
 
 class CreditoResumo(ORMModel):
-    id: int
-    codigo_serial: str
-    projeto: ProjetoResumo
+    id_credito: int
+    codigo_rastreabilidade: str
+    id_projeto: int
+
+
+class ItemTransacaoOut(ORMModel):
+    id_credito: int
+    quantidade: Decimal
+    preco_unitario: Decimal | None = None
+    credito: CreditoResumo
+
+
+class AuditoriaTransacaoOut(ORMModel):
+    id_auditoria: int
+    resultado: str
+    parecer: str | None = None
+    data_auditoria: datetime
+    auditor: UsuarioResumo
 
 
 class TransacaoOut(ORMModel):
-    id: int
-    codigo: str
-    credito: CreditoResumo
-    vendedor: UsuarioResumo
-    comprador: UsuarioResumo
-    toneladas_co2: Decimal
-    preco_tonelada: Decimal
-    valor_total: Decimal
-    hash_registro: str
-    criado_em: datetime
+    id_transacao: int
+    tipo: str
+    status: str
+    data_transacao: datetime
+    descricao: str | None = None
+    id_oferta: int | None = None
+    empresa_origem: EmpresaResumo
+    empresa_destino: EmpresaResumo
+    solicitante: UsuarioResumo
+    itens: list[ItemTransacaoOut]
+    auditorias: list[AuditoriaTransacaoOut]
+    quantidade_total: Decimal
+    valor_total: Decimal | None = None

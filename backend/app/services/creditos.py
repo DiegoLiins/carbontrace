@@ -1,122 +1,121 @@
-import uuid
+"""RF03/RF04 — Créditos, carteiras e anúncios (ofertas com preço)."""
 
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from decimal import Decimal
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.erros import AcessoNegado, Conflito, NaoEncontrado, RegraViolada
-from app.core.hashing import payload_credito, payload_validacao, sha256_payload
+from app.core.erros import AcessoNegado, Conflito, RegraViolada
 from app.models import (
-    Credito,
-    Perfil,
-    Projeto,
-    ResultadoValidacao,
-    StatusCredito,
-    StatusProjeto,
-    Usuario,
-    Validacao,
-    agora_utc,
+    CarteiraCredito, Credito, ItemTransacao, Oferta, Perfil, Projeto, StatusCredito, StatusOferta, StatusTransacao,
+    Transacao, Usuario, agora_utc,
 )
-from app.repositories.creditos import obter_credito
-from app.services.ledger import registrar_na_cadeia
+from app.repositories.comum import obter
+from app.services.logs import registrar_log
+from app.services.usuarios import exigir_empresa_ativa
 
 
-def listar(db: Session, usuario: Usuario, status: StatusCredito | None, projeto_id: int | None, a_venda: bool | None, meus: bool) -> list[Credito]:
-    consulta = select(Credito).order_by(Credito.id.desc())
+def obter_credito(db: Session, id_credito: int, bloquear: bool = False) -> Credito:
+    return obter(db, Credito, id_credito, "Crédito não encontrado", bloquear)
+
+
+def listar(db: Session, id_projeto: int | None = None, status: str | None = None) -> list[Credito]:
+    consulta = select(Credito).order_by(Credito.id_credito.desc())
+    if id_projeto:
+        consulta = consulta.where(Credito.id_projeto == id_projeto)
     if status:
-        consulta = consulta.where(Credito.status == status.value)
-    if projeto_id:
-        consulta = consulta.where(Credito.projeto_id == projeto_id)
-    if a_venda is not None:
-        consulta = consulta.where(Credito.a_venda == a_venda)
-    if meus:
-        consulta = consulta.where(Credito.proprietario_id == usuario.id)
+        consulta = consulta.where(Credito.status == status)
     return list(db.execute(consulta).unique().scalars().all())
 
 
-def obter_validacao(db: Session, credito_id: int) -> Validacao:
-    validacao = db.execute(select(Validacao).where(Validacao.credito_id == credito_id)).unique().scalar_one_or_none()
-    if not validacao:
-        raise NaoEncontrado("Crédito ainda não validado")
-    return validacao
+def carteira(db: Session, id_empresa: int) -> list[CarteiraCredito]:
+    return list(db.execute(select(CarteiraCredito).where(CarteiraCredito.id_empresa == id_empresa)
+                           .order_by(CarteiraCredito.id_credito)).unique().scalars().all())
 
 
-def gerar(db: Session, projeto_id: int, ano_referencia: int, toneladas_co2, usuario: Usuario) -> Credito:
-    """RF03 — Registra a geração de créditos de um projeto (status inicial PENDENTE)."""
-    projeto = db.get(Projeto, projeto_id)
-    if not projeto:
-        raise NaoEncontrado("Projeto não encontrado")
-    if usuario.perfil != Perfil.ADMIN.value and projeto.proprietario_id != usuario.id:
-        raise AcessoNegado("Apenas o proprietário do projeto pode gerar créditos")
-    if projeto.status != StatusProjeto.ATIVO.value:
-        raise RegraViolada("Projeto inativo não pode gerar créditos")
+def carteiras_do_credito(db: Session, id_credito: int) -> list[CarteiraCredito]:
+    return list(db.execute(select(CarteiraCredito).where(CarteiraCredito.id_credito == id_credito)
+                           .order_by(CarteiraCredito.id_empresa)).unique().scalars().all())
 
-    credito = Credito(
-        codigo_serial=f"CT-{projeto.id:05d}-{ano_referencia}-{uuid.uuid4().hex[:12].upper()}",
-        projeto_id=projeto.id,
-        ano_referencia=ano_referencia,
-        toneladas_co2=toneladas_co2,
-        status=StatusCredito.PENDENTE.value,
-        proprietario_id=projeto.proprietario_id,
-        a_venda=False,
-        criado_em=agora_utc(),
-    )
-    credito.hash_registro = sha256_payload(payload_credito(credito))
-    db.add(credito)
+
+def atualizar_status(db: Session, credito: Credito) -> None:
+    """DISPONIVEL enquanto a empresa emissora tiver saldo; VENDIDO quando todo o saldo saiu dela."""
+    if credito.status == StatusCredito.CANCELADO.value:
+        return
+    saldo_emissora = db.scalar(select(CarteiraCredito.quantidade_disponivel).where(
+        CarteiraCredito.id_credito == credito.id_credito,
+        CarteiraCredito.id_empresa == select(Projeto.id_empresa).where(Projeto.id_projeto == credito.id_projeto).scalar_subquery(),
+    )) or Decimal("0")
+    credito.status = (StatusCredito.DISPONIVEL if saldo_emissora > 0 else StatusCredito.VENDIDO).value
+
+
+def cancelar(db: Session, id_credito: int, admin: Usuario) -> Credito:
+    credito = obter_credito(db, id_credito, bloquear=True)
+    if credito.status == StatusCredito.CANCELADO.value:
+        raise Conflito("Crédito já cancelado", "STATUS_INVALIDO")
+    pendente = db.scalar(select(func.count()).select_from(ItemTransacao).join(Transacao).where(
+        ItemTransacao.id_credito == id_credito, Transacao.status == StatusTransacao.PENDENTE.value))
+    if pendente:
+        raise Conflito("Há transações pendentes com este crédito", "TRANSACAO_PENDENTE")
+    credito.status = StatusCredito.CANCELADO.value
+    for oferta in db.execute(select(Oferta).where(Oferta.id_credito == id_credito, Oferta.status == "ATIVA")).scalars():
+        oferta.status = StatusOferta.CANCELADA.value
+    registrar_log(db, admin, "CANCELAR_CREDITO", "credito", id_credito)
+    db.commit()
+    return obter_credito(db, id_credito)
+
+
+# Ofertas ----------------------------------------------------------------------
+
+def listar_ofertas(db: Session, ativas: bool = True, id_empresa: int | None = None, id_credito: int | None = None) -> list[Oferta]:
+    consulta = select(Oferta).order_by(Oferta.id_oferta.desc())
+    if ativas:
+        consulta = consulta.where(Oferta.status == StatusOferta.ATIVA.value)
+    if id_empresa:
+        consulta = consulta.where(Oferta.id_empresa == id_empresa)
+    if id_credito:
+        consulta = consulta.where(Oferta.id_credito == id_credito)
+    return list(db.execute(consulta).unique().scalars().all())
+
+
+def quantidade_em_ofertas(db: Session, id_empresa: int, id_credito: int, exceto: int | None = None) -> Decimal:
+    consulta = select(func.coalesce(func.sum(Oferta.quantidade_restante), 0)).where(
+        Oferta.id_empresa == id_empresa, Oferta.id_credito == id_credito, Oferta.status == StatusOferta.ATIVA.value)
+    if exceto:
+        consulta = consulta.where(Oferta.id_oferta != exceto)
+    return Decimal(db.scalar(consulta))
+
+
+def criar_oferta(db: Session, dados, usuario: Usuario) -> Oferta:
+    empresa = exigir_empresa_ativa(usuario)
+    credito = obter_credito(db, dados.id_credito)
+    if credito.status == StatusCredito.CANCELADO.value:
+        raise RegraViolada("Crédito cancelado não pode ser anunciado")
+    cart = db.execute(select(CarteiraCredito).where(
+        CarteiraCredito.id_empresa == empresa.id_empresa, CarteiraCredito.id_credito == dados.id_credito
+    ).with_for_update(of=CarteiraCredito).execution_options(populate_existing=True)).unique().scalar_one_or_none()
+    if cart is None:
+        raise AcessoNegado("A empresa não possui este crédito em carteira")
+    if quantidade_em_ofertas(db, empresa.id_empresa, dados.id_credito) + dados.quantidade > cart.quantidade_disponivel:
+        raise RegraViolada("Quantidade maior que o saldo disponível fora de outros anúncios", "SALDO_INSUFICIENTE")
+    oferta = Oferta(id_empresa=empresa.id_empresa, id_credito=dados.id_credito, id_usuario=usuario.id_usuario,
+                    quantidade_ofertada=dados.quantidade, quantidade_restante=dados.quantidade,
+                    preco_tco2e=dados.preco_tco2e, status=StatusOferta.ATIVA.value, criado_em=agora_utc())
+    db.add(oferta)
     db.flush()
-    registrar_na_cadeia(db, "CREDITO", credito.id, credito.hash_registro)
+    registrar_log(db, usuario, "CRIAR_OFERTA", "oferta", oferta.id_oferta,
+                  {"quantidade": str(dados.quantidade), "preco_tco2e": str(dados.preco_tco2e)})
     db.commit()
-    return obter_credito(db, credito.id)
+    return obter(db, Oferta, oferta.id_oferta, "Oferta não encontrada")
 
 
-def validar(db: Session, credito_id: int, resultado: ResultadoValidacao, parecer: str | None, auditor: Usuario) -> Validacao:
-    """RF05 — Validação (aprovação/rejeição) pelo auditor. Cada crédito é validado uma única vez."""
-    credito = obter_credito(db, credito_id, bloquear=True)
-    if credito.status != StatusCredito.PENDENTE.value:
-        raise Conflito("Crédito já foi validado", "CREDITO_JA_VALIDADO")
-    if credito.proprietario_id == auditor.id:
-        raise AcessoNegado("Auditor não pode validar crédito próprio")
-
-    validacao = Validacao(
-        credito_id=credito.id,
-        auditor_id=auditor.id,
-        resultado=resultado.value,
-        parecer=(parecer or "").strip() or None,
-        criado_em=agora_utc(),
-    )
-    validacao.hash_registro = sha256_payload(payload_validacao(validacao))
-    credito.status = StatusCredito.VALIDADO.value if resultado == ResultadoValidacao.APROVADO else StatusCredito.REJEITADO.value
-    db.add(validacao)
-    try:
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        raise Conflito("Crédito já foi validado", "CREDITO_JA_VALIDADO")
-    registrar_na_cadeia(db, "VALIDACAO", validacao.id, validacao.hash_registro)
+def cancelar_oferta(db: Session, id_oferta: int, usuario: Usuario) -> Oferta:
+    oferta = obter(db, Oferta, id_oferta, "Oferta não encontrada", bloquear=True)
+    if usuario.perfil != Perfil.ADMINISTRADOR.value and usuario.id_empresa != oferta.id_empresa:
+        raise AcessoNegado("Apenas a empresa anunciante pode cancelar a oferta")
+    if oferta.status != StatusOferta.ATIVA.value:
+        raise Conflito("Oferta não está ativa", "STATUS_INVALIDO")
+    oferta.status = StatusOferta.CANCELADA.value
+    registrar_log(db, usuario, "CANCELAR_OFERTA", "oferta", id_oferta)
     db.commit()
-    db.refresh(validacao)
-    return validacao
-
-
-def ofertar(db: Session, credito_id: int, preco_tonelada, usuario: Usuario) -> Credito:
-    """Coloca um crédito validado à venda no marketplace."""
-    credito = obter_credito(db, credito_id, bloquear=True)
-    if credito.proprietario_id != usuario.id:
-        raise AcessoNegado("Apenas o proprietário pode ofertar o crédito")
-    if credito.status != StatusCredito.VALIDADO.value:
-        raise Conflito("Somente créditos validados e não vendidos podem ser ofertados", "CREDITO_NAO_OFERTAVEL")
-    credito.preco_tonelada = preco_tonelada
-    credito.a_venda = True
-    db.commit()
-    return obter_credito(db, credito.id)
-
-
-def retirar_oferta(db: Session, credito_id: int, usuario: Usuario) -> Credito:
-    credito = obter_credito(db, credito_id, bloquear=True)
-    if credito.proprietario_id != usuario.id:
-        raise AcessoNegado("Apenas o proprietário pode retirar a oferta")
-    if credito.status != StatusCredito.VALIDADO.value or not credito.a_venda:
-        raise Conflito("Crédito não está à venda", "CREDITO_NAO_A_VENDA")
-    credito.a_venda = False
-    db.commit()
-    return obter_credito(db, credito.id)
+    return obter(db, Oferta, id_oferta, "Oferta não encontrada")

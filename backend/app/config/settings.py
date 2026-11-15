@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     admin_nome: str = "Administrador"
     admin_email: str = "admin@carbontrace.com"
     admin_senha: str = ADMIN_SENHA_PADRAO
+    admin_cpf: str = "00000000191"
 
     login_max_tentativas: int = 5
     login_janela_segundos: int = 300

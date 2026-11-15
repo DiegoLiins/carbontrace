@@ -1,4 +1,4 @@
-# Ambiente local de desenvolvimento: MySQL (schema PROVISÓRIO) + API FastAPI + Frontend (Nginx).
+# Ambiente local de desenvolvimento: MySQL (schema OFICIAL + ajustes autorizados) + API FastAPI + Frontend (Nginx).
 # Variáveis lidas do arquivo .env na raiz (veja .env.example).
 services:
   mysql:
@@ -13,8 +13,9 @@ services:
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes:
       - mysql_data:/var/lib/mysql
-      # Schema provisório; será substituído pelos scripts oficiais do responsável pelo banco.
-      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      # Schema oficial (versão consolidada do script do responsável pelo banco) + ajustes autorizados.
+      - ./database/oficial/01_schema_consolidado.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/oficial/02_ajustes_aplicacao.sql:/docker-entrypoint-initdb.d/02-ajustes.sql:ro
     ports:
       - "127.0.0.1:3306:3306"
     healthcheck:

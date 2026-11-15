@@ -13,12 +13,13 @@ from app.auth.security import hash_senha
 from app.config import get_settings
 from app.core.database import SessionLocal
 from app.core.erros import ErroAplicacao, NaoAutenticado
-from app.models import Perfil, Usuario
+from app.models import Perfil, Usuario, agora_utc
+from app.repositories.usuarios import id_perfil
 from app.routes import (
     auditoria,
     auth,
     creditos,
-    dashboard,
+    organizacoes,
     projetos,
     relatorios,
     transacoes,
@@ -31,10 +32,11 @@ logger = logging.getLogger("carbontrace")
 def criar_admin_inicial() -> None:
     s = get_settings()
     with SessionLocal() as db:
-        if db.execute(select(Usuario.id).where(Usuario.perfil == Perfil.ADMIN.value).limit(1)).first():
+        id_admin = id_perfil(db, Perfil.ADMINISTRADOR.value)
+        if db.execute(select(Usuario.id_usuario).where(Usuario.id_perfil == id_admin).limit(1)).first():
             return
-        db.add(Usuario(nome=s.admin_nome, email=s.admin_email.lower(), senha_hash=hash_senha(s.admin_senha),
-                       perfil=Perfil.ADMIN.value, ativo=True))
+        db.add(Usuario(id_perfil=id_admin, nome=s.admin_nome, cpf=s.admin_cpf, email=s.admin_email.lower(),
+                       senha_hash=hash_senha(s.admin_senha), ativo=True, criado_em=agora_utc()))
         db.commit()
         logger.info("Administrador inicial criado: %s", s.admin_email)
 
@@ -99,6 +101,8 @@ async def erro_banco(_: Request, exc: DBAPIError):
     codigo = getattr(exc.orig, "args", [None])[0]
     if codigo == 1644:
         return JSONResponse(status_code=409, content={"detail": str(exc.orig.args[1]), "codigo": "REGISTRO_IMUTAVEL"})
+    if codigo == 3819:
+        return JSONResponse(status_code=409, content={"detail": "Operação viola uma regra do banco (saldo ou valor inválido)", "codigo": "RESTRICAO_VIOLADA"})
     if exc.connection_invalidated or (isinstance(exc, OperationalError) and codigo in ERROS_CONEXAO_MYSQL):
         logger.error("Banco de dados indisponível: %s", exc.orig)
         return JSONResponse(status_code=503, content={"detail": "Banco de dados indisponível. Tente novamente em instantes.", "codigo": "BANCO_INDISPONIVEL"})
@@ -106,7 +110,7 @@ async def erro_banco(_: Request, exc: DBAPIError):
     return JSONResponse(status_code=500, content={"detail": "Erro interno ao acessar o banco de dados", "codigo": "ERRO_BANCO"})
 
 
-for r in (auth, usuarios, projetos, creditos, transacoes, auditoria, relatorios, dashboard):
+for r in (auth, usuarios, organizacoes, projetos, creditos, transacoes, auditoria, relatorios):
     app.include_router(r.router, prefix="/api")
 
 

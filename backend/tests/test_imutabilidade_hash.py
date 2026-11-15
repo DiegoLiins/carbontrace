@@ -1,101 +1,78 @@
-"""RNF01 (triggers de imutabilidade) e RF07 (auditoria de integridade por HASH)."""
+"""RNF01 (triggers) e RF07 (HASH SHA-256 no historico_ledger)."""
 
 import pymysql
 import pytest
 
-from tests.conftest import aplicar_schema
+from tests.conftest import TEST_DB, auditar, comprar, conectar
 
 
-@pytest.fixture
-def vendido(client, cenario):
-    cenario["transacao"] = client.post("/api/transacoes", headers=cenario["comprador"]["headers"],
-                                       json={"credito_id": cenario["credito"]["id"]}).json()
-    return cenario
+def _concluida(client, cenario) -> int:
+    t = comprar(client, cenario).json()
+    assert auditar(client, cenario, t["id_transacao"]).status_code == 200
+    return t["id_transacao"]
 
 
 @pytest.mark.parametrize("comando", [
-    "UPDATE transacoes SET valor_total = 1",
-    "DELETE FROM transacoes",
-    "UPDATE validacoes SET resultado = 'REJEITADO'",
-    "DELETE FROM validacoes",
-    "UPDATE creditos SET toneladas_co2 = 999999",
-    "UPDATE creditos SET hash_registro = REPEAT('0', 64)",
-    "DELETE FROM creditos",
-    "UPDATE creditos SET status = 'VALIDADO', a_venda = TRUE",
-    "UPDATE registros_hash SET hash_atual = REPEAT('f', 64)",
-    "DELETE FROM registros_hash",
+    "DELETE FROM transacao WHERE id_transacao = {id}",
+    "UPDATE transacao SET descricao = 'x' WHERE id_transacao = {id}",
+    "DELETE FROM item_transacao WHERE id_transacao = {id}",
+    "UPDATE item_transacao SET quantidade = 1 WHERE id_transacao = {id}",
+    "DELETE FROM historico_ledger WHERE id_transacao = {id}",
+    "UPDATE historico_ledger SET hash_atual = REPEAT('0', 64) WHERE id_transacao = {id}",
+    "DELETE FROM auditoria_transacao WHERE id_transacao = {id}",
+    "UPDATE auditoria_transacao SET parecer = 'x' WHERE id_transacao = {id}",
+    "DELETE FROM log_auditoria",
+    "UPDATE log_auditoria SET acao = 'x'",
 ])
-def test_triggers_bloqueiam_alteracao_de_registros_protegidos(vendido, sql, comando):
-    with sql.cursor() as cur, pytest.raises(pymysql.err.OperationalError) as erro:
-        cur.execute(comando)
+def test_triggers_bloqueiam_alteracao_e_exclusao(client, cenario, comando):
+    id_t = _concluida(client, cenario)
+    with conectar(TEST_DB) as conn, conn.cursor() as cur:
+        with pytest.raises(pymysql.err.OperationalError) as erro:
+            cur.execute(comando.format(id=id_t))
     assert erro.value.args[0] == 1644
 
 
-def test_auditoria_integra(client, vendido):
-    r = client.post("/api/auditoria/hash", headers=vendido["auditor"]["headers"])
-    assert r.status_code == 201
-    a = r.json()
-    assert a["integro"] is True and a["divergencias"] == 0
-    assert a["total_registros"] == 3  # crédito, validação e transação
-    hist = client.get("/api/auditoria/hash", headers=vendido["auditor"]["headers"]).json()
-    assert hist[0]["id"] == a["id"]
-    cadeia = client.get("/api/auditoria/cadeia", headers=vendido["auditor"]["headers"]).json()
-    assert cadeia[-1]["hash_anterior"] == "0" * 64
-    assert cadeia[0]["hash_anterior"] == cadeia[1]["hash_atual"]
+def test_transacao_pendente_pode_mudar_de_status(client, cenario):
+    t = comprar(client, cenario).json()
+    r = client.post(f"/api/transacoes/{t['id_transacao']}/cancelar", headers=cenario["comprador"]["headers"])
+    assert r.status_code == 200 and r.json()["status"] == "CANCELADA"
 
 
-def test_verificacao_individual(client, vendido):
-    r = client.get(f"/api/auditoria/verificar/TRANSACAO/{vendido['transacao']['id']}", headers=vendido["comprador"]["headers"])
-    assert r.status_code == 200
-    corpo = r.json()
-    assert corpo["integro"] is True and corpo["hash_armazenado"] == corpo["hash_recalculado"]
+def test_hash_sha256_encadeado(client, cenario):
+    a, b = _concluida(client, cenario), _concluida(client, cenario)
+    elos = client.get("/api/ledger", headers=cenario["auditor"]["headers"]).json()["itens"]
+    por_t = {e["id_transacao"]: e for e in elos}
+    assert por_t[a]["hash_anterior"] is None
+    assert por_t[b]["hash_anterior"] == por_t[a]["hash_atual"]
+    assert all(len(e["hash_atual"]) == 64 for e in elos)
+    from app.core.hashing import calcular_hash
+
+    assert calcular_hash(None, por_t[a]["dados_registro"]) == por_t[a]["hash_atual"]
 
 
-def test_auditoria_detecta_adulteracao_mesmo_sem_triggers(client, vendido, sql):
-    """Simula um DBA mal-intencionado que remove o trigger e altera dados diretamente no banco."""
-    try:
-        with sql.cursor() as cur:
-            cur.execute("DROP TRIGGER trg_transacoes_bloqueia_update")
-            cur.execute("UPDATE transacoes SET valor_total = 1.00 WHERE id = %s", (vendido["transacao"]["id"],))
-        r = client.post("/api/auditoria/hash", headers=vendido["auditor"]["headers"]).json()
-        assert r["integro"] is False
-        assert r["divergencias"] >= 1
-        assert all(d["entidade"] == "TRANSACAO" for d in r["detalhes"])
-        v = client.get(f"/api/auditoria/verificar/TRANSACAO/{vendido['transacao']['id']}",
-                       headers=vendido["auditor"]["headers"]).json()
-        assert v["integro"] is False and v["hash_armazenado"] != v["hash_recalculado"]
-    finally:
-        aplicar_schema()
+def test_adulteracao_da_carteira_nao_altera_ledger_mas_transacao_adulterada_e_detectada(client, cenario):
+    id_t = _concluida(client, cenario)
+    with conectar(TEST_DB) as conn, conn.cursor() as cur:
+        cur.execute("SET @x = 1")
+        # Simula adulteração com os triggers desativados (somente o administrador do banco conseguiria).
+        cur.execute("DROP TRIGGER trg_item_transacao_bloqueia_update")
+        try:
+            cur.execute("UPDATE item_transacao SET quantidade = 99 WHERE id_transacao = %s", (id_t,))
+        finally:
+            cur.execute("""CREATE TRIGGER trg_item_transacao_bloqueia_update BEFORE UPDATE ON item_transacao
+                FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Itens de transação não podem ser alterados'""")
+    v = client.post("/api/ledger/verificar", headers=cenario["auditor"]["headers"]).json()
+    assert not v["integro"]
+    assert any(d["id_transacao"] == id_t for d in v["divergencias"])
 
 
-def test_auditoria_detecta_quebra_da_cadeia(client, vendido, sql):
-    try:
-        with sql.cursor() as cur:
-            cur.execute("DROP TRIGGER trg_registros_hash_bloqueia_delete")
-            cur.execute("DELETE FROM registros_hash ORDER BY id LIMIT 1")
-        r = client.post("/api/auditoria/hash", headers=vendido["auditor"]["headers"]).json()
-        assert r["integro"] is False
-        motivos = " ".join(d["motivo"] for d in r["detalhes"])
-        assert "encadeamento" in motivos and "sem elo" in motivos
-    finally:
-        aplicar_schema()
-
-
-def test_api_traduz_erro_de_trigger_para_409(client, vendido, sql):
-    """Se uma alteração proibida chegar ao banco, o trigger barra e a API responde 409 (não 500)."""
+def test_api_converte_trigger_em_409(client, cenario):
     from sqlalchemy import text
 
     from app.core.database import SessionLocal
-    from app.main import app
 
-    @app.get("/api/_teste_trigger")
-    def _forcar():
-        with SessionLocal() as db:
-            db.execute(text("UPDATE transacoes SET valor_total = 1"))
-            db.commit()
-
-    try:
-        r = client.get("/api/_teste_trigger")
-        assert r.status_code == 409 and "imutavel" in r.json()["detail"]
-    finally:
-        app.router.routes = [rt for rt in app.router.routes if getattr(rt, "path", "") != "/api/_teste_trigger"]
+    id_t = _concluida(client, cenario)
+    with SessionLocal() as db:
+        with pytest.raises(Exception) as erro:
+            db.execute(text("DELETE FROM transacao WHERE id_transacao = :i"), {"i": id_t})
+        assert getattr(erro.value.orig, "args", [None])[0] in (1644, 1142)

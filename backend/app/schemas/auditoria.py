@@ -1,38 +1,57 @@
 from datetime import datetime
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel
 
 from app.schemas.base import ORMModel
-from app.schemas.usuarios import UsuarioResumo
+
+T = TypeVar("T")
+
+
+class PaginaOut(BaseModel, Generic[T]):
+    itens: list[T]
+    total: int
+    pagina: int
+    tamanho: int
+
+
+class LedgerOut(ORMModel):
+    id_historico: int
+    id_transacao: int
+    hash_anterior: str | None = None
+    hash_atual: str
+    dados_registro: dict[str, Any]
+    registrado_em: datetime
 
 
 class Divergencia(BaseModel):
-    registro_id: int
-    entidade: str
-    entidade_id: int
+    id_historico: int | None = None
+    id_transacao: int | None = None
     motivo: str
 
 
-class AuditoriaOut(ORMModel):
-    id: int
+class VerificacaoOut(BaseModel):
+    integro: bool
     total_registros: int
     registros_integros: int
-    divergencias: int
+    divergencias: list[Divergencia]
+    executado_em: datetime
+
+
+class VerificacaoTransacaoOut(BaseModel):
+    id_transacao: int
+    registrado: bool
     integro: bool
-    detalhes: list[Divergencia] | None = None
-    criado_em: datetime
-    executor: UsuarioResumo
+    hash_atual: str | None = None
+    motivos: list[str]
 
 
-class VerificacaoRegistroOut(BaseModel):
+class LogOut(ORMModel):
+    id_log: int
+    id_usuario: int | None = None
+    acao: str
     entidade: str
-    entidade_id: int
-    hash_armazenado: str
-    hash_recalculado: str
-    encadeamento_ok: bool
-    integro: bool
-
-
-class PaginaOut(BaseModel):
-    total: int
-    itens: list
+    id_registro_afetado: str | None = None
+    detalhes: dict[str, Any] | list | None = None
+    data_hora: datetime
+    endereco_ip: str | None = None

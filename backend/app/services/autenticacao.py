@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.core.erros import LimiteExcedido, NaoAutenticado
 from app.models import Usuario
 from app.repositories.usuarios import buscar_por_email
+from app.services.logs import registrar_log
 
 _tentativas: dict[str, deque] = defaultdict(deque)
 _LIMITE_CHAVES = 10_000
@@ -56,6 +57,11 @@ def autenticar(db: Session, email: str, senha: str, origem: str) -> tuple[str, U
         raise
     senha_ok = verificar_senha(senha, usuario.senha_hash if usuario else _HASH_FICTICIO)
     if not usuario or not senha_ok or not usuario.ativo:
+        registrar_log(db, None, "LOGIN_FALHA", "usuario", usuario.id_usuario if usuario else None,
+                      {"email": email.lower()[:150]}, origem)
+        db.commit()
         raise NaoAutenticado("E-mail ou senha inválidos", "CREDENCIAIS_INVALIDAS")
     _tentativas.pop(chave, None)
-    return criar_token(usuario.id, usuario.perfil), usuario
+    registrar_log(db, usuario, "LOGIN", "usuario", usuario.id_usuario, None, origem)
+    db.commit()
+    return criar_token(usuario.id_usuario, usuario.perfil), usuario

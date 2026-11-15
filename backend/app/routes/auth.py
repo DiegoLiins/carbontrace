@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
-from app.auth.deps import usuario_atual
+from app.auth.deps import ip_cliente, usuario_atual
 from app.core.database import get_db
 from app.models import Usuario
 from app.schemas import LoginEntrada, TokenOut, UsuarioOut, UsuarioRegistro
@@ -13,14 +13,15 @@ __all__ = ["router", "limpar_tentativas"]
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
 
 
-@router.post("/registrar", response_model=UsuarioOut, status_code=status.HTTP_201_CREATED, summary="Autocadastro (Vendedor ou Comprador)")
-def registrar(dados: UsuarioRegistro, db: Session = Depends(get_db)):
-    return usuarios.registrar(db, dados.nome, dados.email, dados.senha, dados.perfil)
+@router.post("/registrar", response_model=UsuarioOut, status_code=status.HTTP_201_CREATED,
+             summary="Autocadastro de Vendedor ou Comprador com a empresa (status PENDENTE)")
+def registrar(dados: UsuarioRegistro, request: Request, db: Session = Depends(get_db)):
+    return usuarios.registrar(db, dados, ip_cliente(request))
 
 
 @router.post("/login", response_model=TokenOut, summary="Login com limite de tentativas")
 def login(dados: LoginEntrada, request: Request, db: Session = Depends(get_db)):
-    token, usuario = autenticacao.autenticar(db, dados.email, dados.senha, request.client.host if request.client else "anon")
+    token, usuario = autenticacao.autenticar(db, dados.email, dados.senha, ip_cliente(request) or "anon")
     return TokenOut(access_token=token, usuario=UsuarioOut.model_validate(usuario))
 
 

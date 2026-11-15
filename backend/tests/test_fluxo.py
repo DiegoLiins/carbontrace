@@ -1,95 +1,119 @@
+"""Aceitação: projeto → certificação → crédito → anúncio → compra → auditoria → saldo."""
+
 from decimal import Decimal
 
-
-def test_fluxo_completo(client, cenario):
-    comprador, vendedor, auditor = cenario["comprador"], cenario["vendedor"], cenario["auditor"]
-    cid = cenario["credito"]["id"]
-
-    credito = client.get(f"/api/creditos/{cid}", headers=comprador["headers"]).json()
-    assert credito["status"] == "VALIDADO" and credito["a_venda"] is True
-    assert credito["codigo_serial"].startswith("CT-")
-    assert len(credito["hash_registro"]) == 64
-
-    validacao = client.get(f"/api/creditos/{cid}/validacao", headers=comprador["headers"]).json()
-    assert validacao["resultado"] == "APROVADO" and validacao["auditor"]["id"] == auditor["id"]
-
-    mercado = client.get("/api/creditos", headers=comprador["headers"], params={"a_venda": True}).json()
-    assert [c["id"] for c in mercado] == [cid]
-
-    r = client.post("/api/transacoes", headers=comprador["headers"], json={"credito_id": cid})
-    assert r.status_code == 201, r.text
-    t = r.json()
-    assert Decimal(t["valor_total"]) == Decimal("5000.00")
-    assert t["vendedor"]["id"] == vendedor["id"] and t["comprador"]["id"] == comprador["id"]
-
-    credito = client.get(f"/api/creditos/{cid}", headers=comprador["headers"]).json()
-    assert credito["status"] == "VENDIDO" and credito["a_venda"] is False
-    assert credito["proprietario"]["id"] == comprador["id"]
-
-    assert len(client.get("/api/transacoes", headers=vendedor["headers"]).json()) == 1
-    assert len(client.get("/api/creditos", headers=comprador["headers"], params={"meus": True}).json()) == 1
-
-    rel = client.get("/api/relatorios/co2", headers=vendedor["headers"]).json()
-    assert Decimal(rel["total_toneladas_evitadas"]) == Decimal("100")
-    assert Decimal(rel["total_toneladas_vendidas"]) == Decimal("100")
-    assert rel["por_projeto"][0]["projeto"] == "Reflorestamento Mata Atlântica"
-    assert Decimal(rel["por_tipo"]["REFLORESTAMENTO"]) == Decimal("100")
-
-    dash = client.get("/api/dashboard", headers=auditor["headers"]).json()
-    assert dash["total_projetos"] == 1 and dash["total_transacoes"] == 1
-    assert Decimal(dash["volume_financeiro"]) == Decimal("5000")
-    assert dash["creditos_por_status"]["VENDIDO"] == 1
-    assert dash["transacoes_por_mes"][0]["quantidade"] == 1
+from tests.conftest import auditar, comprar
 
 
-def test_credito_pendente_ou_rejeitado_nao_entra_no_relatorio(client, cenario):
-    v, a = cenario["vendedor"], cenario["auditor"]
-    pid = cenario["projeto"]["id"]
-    pendente = client.post("/api/creditos", headers=v["headers"], json={"projeto_id": pid, "ano_referencia": 2024, "toneladas_co2": "30"}).json()
-    rejeitado = client.post("/api/creditos", headers=v["headers"], json={"projeto_id": pid, "ano_referencia": 2024, "toneladas_co2": "40"}).json()
-    client.post(f"/api/creditos/{rejeitado['id']}/validar", headers=a["headers"], json={"resultado": "REJEITADO", "parecer": "Sem evidências"})
-
-    rel = client.get("/api/relatorios/co2", headers=v["headers"]).json()
-    assert Decimal(rel["total_toneladas_evitadas"]) == Decimal("100")
-    assert client.get(f"/api/creditos/{pendente['id']}", headers=v["headers"]).json()["status"] == "PENDENTE"
-    filtrado = client.get("/api/relatorios/co2", headers=v["headers"], params={"ano_inicio": 2025, "ano_fim": 2025}).json()
-    assert [l["ano"] for l in filtrado["por_ano"]] == [2025]
+def _saldo(client, usuario, id_credito) -> Decimal:
+    for c in client.get("/api/carteira", headers=usuario["headers"]).json():
+        if c["credito"]["id_credito"] == id_credito:
+            return Decimal(c["quantidade_disponivel"])
+    return Decimal("0")
 
 
-def test_credito_so_e_validado_uma_vez(client, cenario):
-    r = client.post(f"/api/creditos/{cenario['credito']['id']}/validar", headers=cenario["auditor"]["headers"],
-                    json={"resultado": "REJEITADO"})
+def test_aprovacao_do_projeto_emite_credito_na_carteira(client, cenario):
+    assert cenario["projeto"]["status"] == "APROVADO"
+    assert cenario["credito"]["origem_emissao"] == "APROVACAO_PROJETO"
+    assert _saldo(client, cenario["vendedor"], cenario["credito"]["id_credito"]) == Decimal("100")
+
+
+def test_compra_fica_pendente_ate_auditoria_e_nao_move_saldo(client, cenario):
+    t = comprar(client, cenario)
+    assert t.status_code == 201, t.text
+    assert t.json()["status"] == "PENDENTE"
+    assert t.json()["valor_total"] == "500.00"
+    assert _saldo(client, cenario["vendedor"], cenario["credito"]["id_credito"]) == Decimal("100")
+    assert _saldo(client, cenario["comprador"], cenario["credito"]["id_credito"]) == Decimal("0")
+
+
+def test_aprovacao_do_auditor_conclui_e_move_saldo(client, cenario):
+    t = comprar(client, cenario).json()
+    r = auditar(client, cenario, t["id_transacao"])
+    assert r.status_code == 200, r.text
+    corpo = r.json()
+    assert corpo["status"] == "CONCLUIDA"
+    assert corpo["auditorias"][0]["resultado"] == "APROVADA"
+    id_c = cenario["credito"]["id_credito"]
+    assert _saldo(client, cenario["vendedor"], id_c) == Decimal("90")
+    assert _saldo(client, cenario["comprador"], id_c) == Decimal("10")
+    oferta = client.get("/api/ofertas", headers=cenario["comprador"]["headers"]).json()[0]
+    assert Decimal(oferta["quantidade_restante"]) == Decimal("50")
+    v = client.get(f"/api/ledger/transacoes/{t['id_transacao']}", headers=cenario["comprador"]["headers"]).json()
+    assert v["registrado"] and v["integro"], v
+
+
+def test_reprovacao_cancela_sem_mover_saldo(client, cenario):
+    t = comprar(client, cenario).json()
+    r = auditar(client, cenario, t["id_transacao"], "REPROVADA")
+    assert r.json()["status"] == "CANCELADA"
+    assert _saldo(client, cenario["vendedor"], cenario["credito"]["id_credito"]) == Decimal("100")
+
+
+def test_transacao_auditada_nao_pode_ser_auditada_de_novo(client, cenario):
+    t = comprar(client, cenario).json()
+    assert auditar(client, cenario, t["id_transacao"]).status_code == 200
+    r = auditar(client, cenario, t["id_transacao"], "REPROVADA")
     assert r.status_code == 409
 
 
-def test_credito_rejeitado_nao_pode_ser_ofertado(client, cenario):
-    v, a = cenario["vendedor"], cenario["auditor"]
-    c = client.post("/api/creditos", headers=v["headers"], json={"projeto_id": cenario["projeto"]["id"], "ano_referencia": 2024, "toneladas_co2": "1"}).json()
-    client.post(f"/api/creditos/{c['id']}/validar", headers=a["headers"], json={"resultado": "REJEITADO"})
-    assert client.post(f"/api/creditos/{c['id']}/oferta", headers=v["headers"], json={"preco_tonelada": "10"}).status_code == 409
+def test_compra_com_preco_diferente_e_rejeitada(client, cenario):
+    r = client.post("/api/transacoes/compras", headers=cenario["comprador"]["headers"], json={
+        "id_oferta": cenario["oferta"]["id_oferta"], "quantidade": "1", "preco_esperado": "40.00"})
+    assert r.status_code == 409 and r.json()["codigo"] == "PRECO_ALTERADO"
 
 
-def test_projeto_inativo_nao_gera_creditos(client, cenario):
-    v = cenario["vendedor"]
-    pid = cenario["projeto"]["id"]
-    assert client.delete(f"/api/projetos/{pid}", headers=v["headers"]).status_code == 204
-    assert client.get(f"/api/projetos/{pid}", headers=v["headers"]).json()["status"] == "INATIVO"
-    r = client.post("/api/creditos", headers=v["headers"], json={"projeto_id": pid, "ano_referencia": 2025, "toneladas_co2": "1"})
-    assert r.status_code == 400
+def test_compra_acima_do_anuncio_e_anuncio_acima_do_saldo(client, cenario):
+    assert comprar(client, cenario, "61").status_code == 400
+    r = client.post("/api/ofertas", headers=cenario["vendedor"]["headers"],
+                    json={"id_credito": cenario["credito"]["id_credito"], "quantidade": "41", "preco_tco2e": "10.00"})
+    assert r.status_code == 400 and r.json()["codigo"] == "SALDO_INSUFICIENTE"
 
 
-def test_retirar_oferta(client, cenario):
-    v, c = cenario["vendedor"], cenario["comprador"]
-    cid = cenario["credito"]["id"]
-    assert client.delete(f"/api/creditos/{cid}/oferta", headers=v["headers"]).json()["a_venda"] is False
-    assert client.post("/api/transacoes", headers=c["headers"], json={"credito_id": cid}).status_code == 409
+def test_vendedor_nao_compra_proprio_anuncio(client, cenario):
+    assert comprar(client, cenario, comprador=cenario["vendedor"]).status_code == 400
 
 
-def test_admin_gerencia_usuarios(client):
-    token = client.post("/api/auth/login", json={"email": "admin@carbontrace.com", "senha": "Admin@12345"}).json()["access_token"]
-    h = {"Authorization": f"Bearer {token}"}
-    r = client.post("/api/usuarios", headers=h, json={"nome": "Auditora", "email": "aud@t.com", "senha": "Senha@123", "perfil": "AUDITOR"})
-    assert r.status_code == 201 and r.json()["perfil"] == "AUDITOR"
-    assert len(client.get("/api/usuarios", headers=h, params={"perfil": "AUDITOR"}).json()) == 1
-    me = client.get("/api/auth/me", headers=h).json()
-    assert client.patch(f"/api/usuarios/{me['id']}", headers=h, json={"ativo": False}).status_code == 400
+def test_monitoramento_aprovado_emite_credito_pelo_saldo_liquido(client, cenario):
+    v, cert = cenario["vendedor"], cenario["certificadora"]
+    pid = cenario["projeto"]["id_projeto"]
+    m = client.post(f"/api/projetos/{pid}/monitoramentos", headers=v["headers"],
+                    json={"periodo_inicio": "2025-01-01", "periodo_fim": "2025-06-30"}).json()
+    for tipo, qtd in (("REMOCAO", "30"), ("EMISSAO", "5")):
+        r = client.post(f"/api/monitoramentos/{m['id_monitoramento']}/registros", headers=v["headers"],
+                        json={"tipo": tipo, "quantidade_tco2e": qtd, "data_registro": "2025-03-01"})
+        assert r.status_code == 201, r.text
+    assert client.post(f"/api/monitoramentos/{m['id_monitoramento']}/concluir", headers=v["headers"]).status_code == 200
+    pend = client.get("/api/monitoramentos/para-certificar", headers=cert["headers"]).json()
+    assert [x["id_monitoramento"] for x in pend] == [m["id_monitoramento"]]
+    r = client.post(f"/api/monitoramentos/{m['id_monitoramento']}/decisao", headers=cert["headers"], json={"aprovado": True})
+    assert r.status_code == 200, r.text
+    assert Decimal(r.json()["credito"]["quantidade_tco2e"]) == Decimal("25")
+    assert r.json()["credito"]["origem_emissao"] == "MONITORAMENTO"
+
+
+def test_transferencia_auditada(client, cenario, fabrica):
+    destino = fabrica.empresa()
+    t = client.post("/api/transacoes/transferencias", headers=cenario["vendedor"]["headers"], json={
+        "id_credito": cenario["credito"]["id_credito"], "id_empresa_destino": destino, "quantidade": "15"})
+    assert t.status_code == 201, t.text
+    assert auditar(client, cenario, t.json()["id_transacao"]).json()["status"] == "CONCLUIDA"
+    assert _saldo(client, cenario["vendedor"], cenario["credito"]["id_credito"]) == Decimal("85")
+
+
+def test_empresa_pendente_nao_cadastra_projeto(client, fabrica):
+    v = fabrica.usuario("VENDEDOR", id_empresa=fabrica.empresa("PENDENTE"))
+    r = client.post("/api/projetos", headers=v["headers"], json={"nome": "Projeto X"})
+    assert r.status_code == 400 and r.json()["codigo"] == "EMPRESA_INATIVA"
+
+
+def test_dashboard_e_relatorio(client, cenario):
+    t = comprar(client, cenario).json()
+    auditar(client, cenario, t["id_transacao"])
+    d = client.get("/api/dashboard", headers=cenario["comprador"]["headers"]).json()
+    assert d["projetos"]["aprovados"] == 1
+    assert Decimal(d["creditos"]["emitidos"]["tco2e"]) == Decimal("100")
+    assert Decimal(d["creditos"]["comercializados"]["tco2e"]) == Decimal("10")
+    assert Decimal(d["transacoes"]["valor_total"]) == Decimal("500")
+    csv = client.get("/api/relatorios/co2.csv", headers=cenario["comprador"]["headers"])
+    assert csv.status_code == 200 and "emitido_tco2e" in csv.text

@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import jwt
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -23,10 +23,10 @@ def usuario_atual(
         raise nao_autenticado
     try:
         payload = decodificar_token(cred.credentials)
-        usuario_id = int(payload["sub"])
+        id_usuario = int(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         raise nao_autenticado
-    usuario = buscar_por_id(db, usuario_id)
+    usuario = buscar_por_id(db, id_usuario)
     if usuario is None or not usuario.ativo:
         raise nao_autenticado
     return usuario
@@ -41,3 +41,7 @@ def exigir_perfis(*perfis: Perfil) -> Callable[..., Usuario]:
         return usuario
 
     return verificador
+
+
+def ip_cliente(request: Request) -> str | None:
+    return request.client.host if request.client else None

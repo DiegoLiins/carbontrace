@@ -1,57 +1,47 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from app.models import (
-    ResultadoValidacao,
-    StatusCredito,
-    TipoProjeto,
-)
-from app.schemas.base import ORMModel
-from app.schemas.usuarios import UsuarioResumo
-
-
-class CreditoGeracao(BaseModel):
-    projeto_id: int = Field(gt=0)
-    ano_referencia: int = Field(ge=2000, le=2100)
-    toneladas_co2: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-
-
-class CreditoOferta(BaseModel):
-    preco_tonelada: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-
-
-class ProjetoResumo(ORMModel):
-    id: int
-    nome: str
-    tipo: TipoProjeto
+from app.schemas.base import ORMModel, Preco, Quantidade
+from app.schemas.organizacoes import EmpresaResumo
+from app.schemas.projetos import ProjetoResumo
 
 
 class CreditoOut(ORMModel):
-    id: int
-    codigo_serial: str
-    ano_referencia: int
-    toneladas_co2: Decimal
-    status: StatusCredito
-    preco_tonelada: Decimal | None
-    a_venda: bool
-    hash_registro: str
-    criado_em: datetime
+    id_credito: int
+    id_projeto: int
+    id_monitoramento: int | None = None
+    codigo_rastreabilidade: str
+    quantidade_tco2e: Decimal
+    origem_emissao: str
+    data_emissao: date
+    status: str
     projeto: ProjetoResumo
-    proprietario: UsuarioResumo
 
 
-class ValidacaoEntrada(BaseModel):
-    resultado: ResultadoValidacao
-    parecer: str | None = Field(default=None, max_length=1000)
+class CarteiraOut(ORMModel):
+    id_carteira_credito: int
+    id_empresa: int
+    quantidade_disponivel: Decimal
+    quantidade_bloqueada: Decimal
+    atualizado_em: datetime | None = None
+    credito: CreditoOut
 
 
-class ValidacaoOut(ORMModel):
-    id: int
-    credito_id: int
-    resultado: ResultadoValidacao
-    parecer: str | None
-    hash_registro: str
+class OfertaCriacao(BaseModel):
+    id_credito: int
+    quantidade: Quantidade
+    preco_tco2e: Preco
+
+
+class OfertaOut(ORMModel):
+    id_oferta: int
+    id_empresa: int
+    empresa: EmpresaResumo
+    credito: CreditoOut
+    quantidade_ofertada: Decimal
+    quantidade_restante: Decimal
+    preco_tco2e: Decimal
+    status: str
     criado_em: datetime
-    auditor: UsuarioResumo

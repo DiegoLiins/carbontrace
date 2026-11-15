@@ -1,78 +1,174 @@
-import uuid
-from decimal import ROUND_HALF_UP, Decimal
+"""RF04/RF05/RF06 — Compras, transferências e auditoria das transações (conclusão atômica)."""
+
+from decimal import Decimal
 
 from sqlalchemy import or_, select
-from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
-from app.core.erros import AcessoNegado, Conflito, NaoEncontrado, RegraViolada
-from app.core.hashing import payload_transacao, sha256_payload
-from app.models import Perfil, StatusCredito, Transacao, Usuario, agora_utc
-from app.repositories.creditos import obter_credito
-from app.services.ledger import registrar_na_cadeia
-
-VENDA_DUPLICADA = "Crédito já vendido: um crédito não pode ser vendido mais de uma vez"
-PERFIS_VISAO_GLOBAL = (Perfil.ADMIN.value, Perfil.AUDITOR.value)
-
-
-def comprar(db: Session, credito_id: int, preco_confirmado: Decimal | None, comprador: Usuario) -> Transacao:
-    """RF04/RF06 — Compra de um crédito ofertado, em uma única transação.
-
-    A linha do crédito é bloqueada (SELECT ... FOR UPDATE) para serializar compras concorrentes e
-    a restrição de unicidade de `transacoes.credito_id` garante, no banco, que não haja venda duplicada.
-    """
-    try:
-        credito = obter_credito(db, credito_id, bloquear=True)
-    except OperationalError:
-        db.rollback()
-        raise Conflito("Crédito em negociação, tente novamente", "CREDITO_EM_NEGOCIACAO")
-    if credito.status == StatusCredito.VENDIDO.value:
-        raise Conflito(VENDA_DUPLICADA, "VENDA_DUPLICADA")
-    if credito.status != StatusCredito.VALIDADO.value or not credito.a_venda or credito.preco_tonelada is None:
-        raise Conflito("Crédito não está disponível para venda", "CREDITO_INDISPONIVEL")
-    if preco_confirmado is not None and Decimal(preco_confirmado) != Decimal(credito.preco_tonelada):
-        raise Conflito("O preço do crédito foi alterado. Confira o novo preço antes de comprar", "PRECO_ALTERADO")
-    if credito.proprietario_id == comprador.id:
-        raise RegraViolada("Não é possível comprar o próprio crédito")
-
-    valor_total = (Decimal(credito.toneladas_co2) * Decimal(credito.preco_tonelada)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    transacao = Transacao(
-        codigo=f"TX-{uuid.uuid4().hex.upper()}",
-        credito_id=credito.id,
-        vendedor_id=credito.proprietario_id,
-        comprador_id=comprador.id,
-        toneladas_co2=credito.toneladas_co2,
-        preco_tonelada=credito.preco_tonelada,
-        valor_total=valor_total,
-        criado_em=agora_utc(),
-    )
-    transacao.hash_registro = sha256_payload(payload_transacao(transacao))
-    db.add(transacao)
-    try:
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        raise Conflito(VENDA_DUPLICADA, "VENDA_DUPLICADA")
-
-    credito.status = StatusCredito.VENDIDO.value
-    credito.proprietario_id = comprador.id
-    credito.a_venda = False
-    registrar_na_cadeia(db, "TRANSACAO", transacao.id, transacao.hash_registro)
-    db.commit()
-    return db.get(Transacao, transacao.id)
+from app.core.erros import AcessoNegado, Conflito, RegraViolada
+from app.models import (
+    AuditoriaTransacao, CarteiraCredito, Empresa, ItemTransacao, Oferta, Perfil, ResultadoAuditoria, StatusCredito,
+    StatusOferta, StatusTransacao, TipoTransacao, Transacao, Usuario, agora_utc,
+)
+from app.repositories.comum import obter
+from app.services import creditos as svc_creditos
+from app.services import ledger
+from app.services.logs import registrar_log
+from app.services.usuarios import exigir_empresa_ativa
 
 
-def listar(db: Session, usuario: Usuario) -> list[Transacao]:
-    consulta = select(Transacao).order_by(Transacao.id.desc())
-    if usuario.perfil not in PERFIS_VISAO_GLOBAL:
-        consulta = consulta.where(or_(Transacao.vendedor_id == usuario.id, Transacao.comprador_id == usuario.id))
+def obter_transacao(db: Session, id_transacao: int, bloquear: bool = False) -> Transacao:
+    return obter(db, Transacao, id_transacao, "Transação não encontrada", bloquear)
+
+
+def garantir_acesso(t: Transacao, usuario: Usuario) -> None:
+    if usuario.perfil in (Perfil.ADMINISTRADOR.value, Perfil.AUDITOR.value):
+        return
+    if usuario.id_empresa and usuario.id_empresa in (t.id_empresa_origem, t.id_empresa_destino):
+        return
+    raise AcessoNegado("Transação de outra empresa")
+
+
+def listar(db: Session, usuario: Usuario, status: str | None = None, papel: str | None = None) -> list[Transacao]:
+    consulta = select(Transacao).order_by(Transacao.id_transacao.desc())
+    if usuario.perfil not in (Perfil.ADMINISTRADOR.value, Perfil.AUDITOR.value):
+        id_emp = usuario.id_empresa or -1
+        if papel == "compras":
+            consulta = consulta.where(Transacao.id_empresa_destino == id_emp)
+        elif papel == "vendas":
+            consulta = consulta.where(Transacao.id_empresa_origem == id_emp)
+        else:
+            consulta = consulta.where(or_(Transacao.id_empresa_origem == id_emp, Transacao.id_empresa_destino == id_emp))
+    if status:
+        consulta = consulta.where(Transacao.status == status)
     return list(db.execute(consulta).unique().scalars().all())
 
 
-def detalhar(db: Session, transacao_id: int, usuario: Usuario) -> Transacao:
-    transacao = db.get(Transacao, transacao_id)
-    if not transacao:
-        raise NaoEncontrado("Transação não encontrada")
-    if usuario.perfil not in PERFIS_VISAO_GLOBAL and usuario.id not in (transacao.vendedor_id, transacao.comprador_id):
-        raise AcessoNegado("Acesso negado a esta transação")
-    return transacao
+def comprar(db: Session, dados, usuario: Usuario, ip: str | None = None) -> Transacao:
+    """Cria a compra PENDENTE a partir de um anúncio. O saldo só muda na aprovação do auditor."""
+    empresa = exigir_empresa_ativa(usuario)
+    oferta = obter(db, Oferta, dados.id_oferta, "Oferta não encontrada")
+    if oferta.status != StatusOferta.ATIVA.value:
+        raise Conflito("Oferta não está mais ativa", "OFERTA_INDISPONIVEL")
+    if oferta.id_empresa == empresa.id_empresa:
+        raise RegraViolada("A empresa não pode comprar o próprio anúncio")
+    if oferta.preco_tco2e != dados.preco_esperado:
+        raise Conflito("O preço do anúncio foi alterado. Confira o novo valor.", "PRECO_ALTERADO")
+    if dados.quantidade > oferta.quantidade_restante:
+        raise RegraViolada("Quantidade maior que a disponível no anúncio", "SALDO_INSUFICIENTE")
+    t = Transacao(id_empresa_origem=oferta.id_empresa, id_empresa_destino=empresa.id_empresa,
+                  id_usuario=usuario.id_usuario, id_oferta=oferta.id_oferta, tipo=TipoTransacao.COMPRA_VENDA.value,
+                  status=StatusTransacao.PENDENTE.value, data_transacao=agora_utc())
+    db.add(t)
+    db.flush()
+    db.add(ItemTransacao(id_transacao=t.id_transacao, id_credito=oferta.id_credito, quantidade=dados.quantidade,
+                         preco_unitario=oferta.preco_tco2e))
+    registrar_log(db, usuario, "SOLICITAR_COMPRA", "transacao", t.id_transacao,
+                  {"id_oferta": oferta.id_oferta, "quantidade": str(dados.quantidade)}, ip)
+    db.commit()
+    return obter_transacao(db, t.id_transacao)
+
+
+def transferir(db: Session, dados, usuario: Usuario, ip: str | None = None) -> Transacao:
+    empresa = exigir_empresa_ativa(usuario)
+    destino = obter(db, Empresa, dados.id_empresa_destino, "Empresa de destino não encontrada")
+    if destino.id_empresa == empresa.id_empresa:
+        raise RegraViolada("A empresa de destino deve ser diferente da origem")
+    if destino.status != "ATIVA":
+        raise RegraViolada("A empresa de destino não está ativa", "EMPRESA_INATIVA")
+    credito = svc_creditos.obter_credito(db, dados.id_credito)
+    cart = db.execute(select(CarteiraCredito).where(CarteiraCredito.id_empresa == empresa.id_empresa,
+                                                    CarteiraCredito.id_credito == credito.id_credito)).unique().scalar_one_or_none()
+    if cart is None or cart.quantidade_disponivel < dados.quantidade:
+        raise RegraViolada("Saldo insuficiente na carteira", "SALDO_INSUFICIENTE")
+    t = Transacao(id_empresa_origem=empresa.id_empresa, id_empresa_destino=destino.id_empresa,
+                  id_usuario=usuario.id_usuario, tipo=TipoTransacao.TRANSFERENCIA.value,
+                  status=StatusTransacao.PENDENTE.value, data_transacao=agora_utc(), descricao=dados.descricao)
+    db.add(t)
+    db.flush()
+    db.add(ItemTransacao(id_transacao=t.id_transacao, id_credito=credito.id_credito, quantidade=dados.quantidade))
+    registrar_log(db, usuario, "SOLICITAR_TRANSFERENCIA", "transacao", t.id_transacao, None, ip)
+    db.commit()
+    return obter_transacao(db, t.id_transacao)
+
+
+def cancelar(db: Session, id_transacao: int, usuario: Usuario) -> Transacao:
+    t = obter_transacao(db, id_transacao, bloquear=True)
+    if usuario.perfil != Perfil.ADMINISTRADOR.value and t.id_usuario != usuario.id_usuario:
+        raise AcessoNegado("Somente quem solicitou pode cancelar")
+    if t.status != StatusTransacao.PENDENTE.value:
+        raise Conflito("A transação não está pendente", "STATUS_INVALIDO")
+    t.status = StatusTransacao.CANCELADA.value
+    registrar_log(db, usuario, "CANCELAR_TRANSACAO", "transacao", id_transacao)
+    db.commit()
+    return obter_transacao(db, id_transacao)
+
+
+def _carteira(db: Session, id_empresa: int, id_credito: int) -> CarteiraCredito | None:
+    return db.execute(select(CarteiraCredito).where(
+        CarteiraCredito.id_empresa == id_empresa, CarteiraCredito.id_credito == id_credito
+    ).with_for_update(of=CarteiraCredito).execution_options(populate_existing=True)).unique().scalar_one_or_none()
+
+
+def _concluir(db: Session, t: Transacao) -> None:
+    """Move o saldo. Linhas bloqueadas com FOR UPDATE; os CHECKs impedem saldo negativo."""
+    oferta = obter(db, Oferta, t.id_oferta, "Oferta não encontrada", bloquear=True) if t.id_oferta else None
+    for item in t.itens:
+        credito = svc_creditos.obter_credito(db, item.id_credito, bloquear=True)
+        if credito.status == StatusCredito.CANCELADO.value:
+            raise Conflito("Crédito cancelado", "CREDITO_CANCELADO")
+        origem = _carteira(db, t.id_empresa_origem, item.id_credito)
+        if origem is None or origem.quantidade_disponivel < item.quantidade:
+            raise Conflito("Saldo insuficiente na carteira de origem", "SALDO_INSUFICIENTE")
+        if oferta is not None:
+            if oferta.status != StatusOferta.ATIVA.value or oferta.quantidade_restante < item.quantidade:
+                raise Conflito("O anúncio não tem mais essa quantidade disponível", "SALDO_INSUFICIENTE")
+            oferta.quantidade_restante -= item.quantidade
+            if oferta.quantidade_restante == 0:
+                oferta.status = StatusOferta.ENCERRADA.value
+        origem.quantidade_disponivel -= item.quantidade
+        destino = _carteira(db, t.id_empresa_destino, item.id_credito)
+        if destino is None:
+            db.add(CarteiraCredito(id_empresa=t.id_empresa_destino, id_credito=item.id_credito,
+                                   quantidade_disponivel=item.quantidade, quantidade_bloqueada=Decimal("0")))
+        else:
+            destino.quantidade_disponivel += item.quantidade
+        db.flush()
+        svc_creditos.atualizar_status(db, credito)
+    t.status = StatusTransacao.CONCLUIDA.value
+
+
+def auditar(db: Session, id_transacao: int, dados, auditor: Usuario, ip: str | None = None) -> Transacao:
+    """RF05 — O auditor aprova (concluindo a transação) ou reprova (cancelando)."""
+    if dados.resultado == ResultadoAuditoria.PENDENTE:
+        raise RegraViolada("Informe APROVADA ou REPROVADA")
+    aprovar = dados.resultado == ResultadoAuditoria.APROVADA
+    trava = ledger.adquirir_trava() if aprovar else None
+    if trava is not None:
+        # Encerra o snapshot aberto antes da trava (REPEATABLE READ) para ler o ledger mais recente.
+        db.commit()
+    try:
+        t = obter_transacao(db, id_transacao, bloquear=True)
+        if t.status != StatusTransacao.PENDENTE.value:
+            raise Conflito("A transação já foi concluída ou cancelada", "VENDA_DUPLICADA")
+        auditoria = AuditoriaTransacao(id_transacao=id_transacao, id_usuario=auditor.id_usuario,
+                                       resultado=dados.resultado.value, parecer=dados.parecer, data_auditoria=agora_utc())
+        db.add(auditoria)
+        db.flush()
+        if aprovar:
+            _concluir(db, t)
+            db.flush()
+            db.refresh(t)
+            ledger.registrar(db, t)
+        else:
+            t.status = StatusTransacao.CANCELADA.value
+        registrar_log(db, auditor, "AUDITAR_TRANSACAO", "transacao", id_transacao,
+                      {"resultado": dados.resultado.value, "id_auditoria": auditoria.id_auditoria}, ip)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        if trava is not None:
+            ledger.liberar_trava(trava)
+    return obter_transacao(db, id_transacao)

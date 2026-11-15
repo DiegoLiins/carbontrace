@@ -1,24 +1,18 @@
-"""Modelos ORM do schema PROVISÓRIO (database/init.sql). Ajustar ao contrato oficial do banco."""
+"""Modelos ORM das tabelas oficiais (database/oficial/01_schema_consolidado.sql + 02_ajustes_aplicacao.sql).
 
-from app.models.comum import agora_utc, Perfil, TipoProjeto, StatusProjeto, StatusCredito, ResultadoValidacao
-from app.models.usuario import Usuario
-from app.models.projeto import Projeto
-from app.models.credito import Credito, Validacao
-from app.models.transacao import Transacao
-from app.models.auditoria import RegistroHash, AuditoriaHash
+Os modelos apenas mapeiam a estrutura existente; o schema é mantido pelos scripts SQL.
+"""
 
-__all__ = [
-    "agora_utc",
-    "Perfil",
-    "TipoProjeto",
-    "StatusProjeto",
-    "StatusCredito",
-    "ResultadoValidacao",
-    "Usuario",
-    "Projeto",
-    "Credito",
-    "Validacao",
-    "Transacao",
-    "RegistroHash",
-    "AuditoriaHash",
+from app.models.comum import *  # noqa: F401,F403
+from app.models.comum import __all__ as _comum
+from app.models.organizacoes import Certificadora, Empresa, Endereco, PerfilAcesso, Telefone, Usuario
+from app.models.projetos import Evidencia, Metodologia, Monitoramento, Projeto, ProjetoMetodologia, RegistroEmissao
+from app.models.creditos import CarteiraCredito, Credito, Oferta
+from app.models.transacoes import AuditoriaTransacao, HistoricoLedger, ItemTransacao, LogAuditoria, Transacao
+
+__all__ = _comum + [
+    "PerfilAcesso", "Empresa", "Certificadora", "Usuario", "Endereco", "Telefone",
+    "Metodologia", "ProjetoMetodologia", "Projeto", "Monitoramento", "RegistroEmissao", "Evidencia",
+    "Credito", "CarteiraCredito", "Oferta",
+    "Transacao", "ItemTransacao", "AuditoriaTransacao", "HistoricoLedger", "LogAuditoria",
 ]

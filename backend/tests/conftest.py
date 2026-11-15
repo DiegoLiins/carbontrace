@@ -1,4 +1,4 @@
-"""Testes de integração executados contra um MySQL real (o mesmo schema de database/init.sql)."""
+"""Testes de integração contra um MySQL real com o schema oficial (01_schema_consolidado.sql + 02_ajustes_aplicacao.sql)."""
 
 import os
 import re
@@ -25,8 +25,13 @@ os.environ.update({
 os.environ["SECRET_KEY"] = "segredo-de-testes-com-no-minimo-32-caracteres"
 os.environ.setdefault("LOGIN_MAX_TENTATIVAS", "5")
 
-INIT_SQL = Path(__file__).resolve().parents[2] / "database" / "init.sql"
-TABELAS = ["auditorias_hash", "registros_hash", "transacoes", "validacoes", "creditos", "projetos", "usuarios"]
+OFICIAL = Path(__file__).resolve().parents[2] / "database" / "oficial"
+SCRIPTS = [OFICIAL / "01_schema_consolidado.sql", OFICIAL / "02_ajustes_aplicacao.sql"]
+TABELAS = [
+    "log_auditoria", "historico_ledger", "auditoria_transacao", "item_transacao", "transacao", "oferta",
+    "carteira_credito", "credito", "evidencia", "registro_emissao", "monitoramento", "projeto_metodologia",
+    "projeto", "metodologia", "telefone", "endereco", "usuario", "certificadora", "empresa",
+]
 
 
 def dividir_sql(script: str) -> list[str]:
@@ -55,8 +60,9 @@ def conectar(database: str | None = None):
 
 def aplicar_schema() -> None:
     with conectar(TEST_DB) as conn, conn.cursor() as cur:
-        for comando in dividir_sql(INIT_SQL.read_text(encoding="utf-8")):
-            cur.execute(comando)
+        for script in SCRIPTS:
+            for comando in dividir_sql(script.read_text(encoding="utf-8")):
+                cur.execute(comando)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -105,45 +111,99 @@ def client():
 SENHA = "Senha@123"
 
 
+def executar(comando: str, *args):
+    with conectar(TEST_DB) as conn, conn.cursor() as cur:
+        cur.execute(comando, args)
+        return cur.lastrowid
+
+
 @pytest.fixture
-def criar_usuario(client):
-    contador = {"n": 0}
+def fabrica(client):
+    """Cria registros direto no banco (como o administrador faria) e faz login dos usuários."""
+    n = {"v": 0}
 
-    def _criar(perfil: str, nome: str | None = None) -> dict:
+    def proximo() -> int:
+        n["v"] += 1
+        return n["v"]
+
+    def empresa(status: str = "ATIVA") -> int:
+        i = proximo()
+        return executar("INSERT INTO empresa (razao_social, cnpj, data_cadastro, status) VALUES (%s, %s, NOW(), %s)",
+                        f"[FICTÍCIO] Empresa {i}", f"{i:014d}", status)
+
+    def certificadora() -> int:
+        i = proximo()
+        return executar("INSERT INTO certificadora (nome, cnpj, licenca, pais, data_cadastro, status) "
+                        "VALUES (%s, %s, %s, 'Brasil', NOW(), 'ATIVA')", f"[FICTÍCIO] Certificadora {i}",
+                        f"9{i:013d}", f"LIC-{i}")
+
+    def metodologia() -> int:
+        i = proximo()
+        return executar("INSERT INTO metodologia (nome, versao, ativo) VALUES (%s, '1.0', 1)", f"VM{i:04d}")
+
+    def usuario(perfil: str, id_empresa: int | None = None, id_certificadora: int | None = None) -> dict:
+        i = proximo()
+        if perfil in ("VENDEDOR", "COMPRADOR") and id_empresa is None:
+            id_empresa = empresa()
+        if perfil == "CERTIFICADORA" and id_certificadora is None:
+            id_certificadora = certificadora()
         from app.auth.security import hash_senha
-        from app.core.database import SessionLocal
-        from app.models import Usuario
 
-        contador["n"] += 1
-        email = f"{perfil.lower()}{contador['n']}@teste.com"
-        with SessionLocal() as db:
-            u = Usuario(nome=nome or f"{perfil.title()} {contador['n']}", email=email,
-                        senha_hash=hash_senha(SENHA), perfil=perfil, ativo=True)
-            db.add(u)
-            db.commit()
-            uid = u.id
+        email = f"{perfil.lower()}{i}@teste.com"
+        uid = executar(
+            "INSERT INTO usuario (id_perfil, id_empresa, id_certificadora, nome, cpf, email, senha_hash, ativo, criado_em) "
+            "SELECT id_perfil, %s, %s, %s, %s, %s, %s, 1, NOW() FROM perfil WHERE nome = %s",
+            id_empresa, id_certificadora, f"{perfil.title()} {i}", f"{i:011d}", email, hash_senha(SENHA), perfil)
         r = client.post("/api/auth/login", json={"email": email, "senha": SENHA})
         assert r.status_code == 200, r.text
         token = r.json()["access_token"]
-        return {"id": uid, "email": email, "token": token, "headers": {"Authorization": f"Bearer {token}"}}
+        return {"id": uid, "email": email, "id_empresa": id_empresa, "id_certificadora": id_certificadora,
+                "headers": {"Authorization": f"Bearer {token}"}}
 
-    return _criar
+    class F:
+        pass
+
+    f = F()
+    f.empresa, f.certificadora, f.metodologia, f.usuario = empresa, certificadora, metodologia, usuario
+    return f
+
+
+def projeto_aprovado(client, vendedor: dict, certificadora: dict, id_metodologia: int, creditos: str = "100") -> tuple[dict, dict]:
+    """Fluxo RF02/RF03: cadastro → envio → aprovação pela certificadora com emissão inicial."""
+    p = client.post("/api/projetos", headers=vendedor["headers"], json={
+        "nome": "Reflorestamento Mata Atlântica", "tipo": "REFLORESTAMENTO", "localizacao": "Recife - PE",
+        "area_hectares": "120.50", "id_certificadora": certificadora["id_certificadora"], "metodologias": [id_metodologia],
+    })
+    assert p.status_code == 201, p.text
+    pid = p.json()["id_projeto"]
+    assert client.post(f"/api/projetos/{pid}/enviar", headers=vendedor["headers"]).status_code == 200
+    r = client.post(f"/api/projetos/{pid}/certificacao", headers=certificadora["headers"],
+                    json={"aprovado": True, "parecer": "Conforme", "quantidade_creditos": creditos})
+    assert r.status_code == 200, r.text
+    credito = client.get(f"/api/creditos?id_projeto={pid}", headers=vendedor["headers"]).json()[0]
+    return r.json(), credito
 
 
 @pytest.fixture
-def cenario(client, criar_usuario):
-    """Cria vendedor, comprador e auditor, um projeto e um crédito validado e ofertado."""
-    vendedor = criar_usuario("VENDEDOR")
-    comprador = criar_usuario("COMPRADOR")
-    auditor = criar_usuario("AUDITOR")
-    projeto = client.post("/api/projetos", headers=vendedor["headers"], json={
-        "nome": "Reflorestamento Mata Atlântica", "tipo": "REFLORESTAMENTO",
-        "localizacao": "Recife - PE", "metodologia": "VM0047", "area_hectares": "120.50",
-    }).json()
-    credito = client.post("/api/creditos", headers=vendedor["headers"], json={
-        "projeto_id": projeto["id"], "ano_referencia": 2025, "toneladas_co2": "100.00",
-    }).json()
-    client.post(f"/api/creditos/{credito['id']}/validar", headers=auditor["headers"],
-                json={"resultado": "APROVADO", "parecer": "Metodologia conferida"})
-    client.post(f"/api/creditos/{credito['id']}/oferta", headers=vendedor["headers"], json={"preco_tonelada": "50.00"})
-    return {"vendedor": vendedor, "comprador": comprador, "auditor": auditor, "projeto": projeto, "credito": credito}
+def cenario(client, fabrica):
+    """Vendedor com 100 tCO₂e em carteira, anúncio de 60 a R$ 50,00, comprador e auditor."""
+    vendedor = fabrica.usuario("VENDEDOR")
+    comprador = fabrica.usuario("COMPRADOR")
+    auditor = fabrica.usuario("AUDITOR")
+    cert = fabrica.usuario("CERTIFICADORA")
+    projeto, credito = projeto_aprovado(client, vendedor, cert, fabrica.metodologia())
+    oferta = client.post("/api/ofertas", headers=vendedor["headers"],
+                         json={"id_credito": credito["id_credito"], "quantidade": "60", "preco_tco2e": "50.00"})
+    assert oferta.status_code == 201, oferta.text
+    return {"vendedor": vendedor, "comprador": comprador, "auditor": auditor, "certificadora": cert,
+            "projeto": projeto, "credito": credito, "oferta": oferta.json()}
+
+
+def comprar(client, cenario, quantidade="10", comprador=None):
+    return client.post("/api/transacoes/compras", headers=(comprador or cenario["comprador"])["headers"], json={
+        "id_oferta": cenario["oferta"]["id_oferta"], "quantidade": quantidade, "preco_esperado": "50.00"})
+
+
+def auditar(client, cenario, id_transacao, resultado="APROVADA"):
+    return client.post(f"/api/transacoes/{id_transacao}/auditoria", headers=cenario["auditor"]["headers"],
+                       json={"resultado": resultado, "parecer": "Documentação conferida"})
