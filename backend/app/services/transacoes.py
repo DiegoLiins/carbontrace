@@ -110,6 +110,21 @@ def _carteira(db: Session, id_empresa: int, id_credito: int) -> CarteiraCredito 
     ).with_for_update(of=CarteiraCredito).execution_options(populate_existing=True)).unique().scalar_one_or_none()
 
 
+def _ajustar_ofertas(db: Session, id_empresa: int, id_credito: int, saldo: Decimal) -> None:
+    """Reduz os anúncios ativos (mais recentes primeiro) para não excederem o saldo restante."""
+    db.flush()
+    ofertas = svc_creditos.ofertas_ativas(db, id_empresa, id_credito)
+    excesso = sum((o.quantidade_restante for o in ofertas), Decimal("0")) - saldo
+    for oferta in ofertas:
+        if excesso <= 0:
+            break
+        corte = min(excesso, oferta.quantidade_restante)
+        oferta.quantidade_restante -= corte
+        excesso -= corte
+        if oferta.quantidade_restante == 0:
+            oferta.status = StatusOferta.ENCERRADA.value
+
+
 def _concluir(db: Session, t: Transacao) -> None:
     """Move o saldo. Linhas bloqueadas com FOR UPDATE; os CHECKs impedem saldo negativo."""
     oferta = obter(db, Oferta, t.id_oferta, "Oferta não encontrada", bloquear=True) if t.id_oferta else None
@@ -127,6 +142,7 @@ def _concluir(db: Session, t: Transacao) -> None:
             if oferta.quantidade_restante == 0:
                 oferta.status = StatusOferta.ENCERRADA.value
         origem.quantidade_disponivel -= item.quantidade
+        _ajustar_ofertas(db, t.id_empresa_origem, item.id_credito, origem.quantidade_disponivel)
         destino = _carteira(db, t.id_empresa_destino, item.id_credito)
         if destino is None:
             db.add(CarteiraCredito(id_empresa=t.id_empresa_destino, id_credito=item.id_credito,
