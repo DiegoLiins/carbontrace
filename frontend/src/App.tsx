@@ -6,9 +6,12 @@ import { AuthProvider } from './components/AuthProvider'
 import { useAuth } from './hooks/useAuth'
 import type { Perfil } from './types'
 import Auditoria from './pages/Auditoria'
+import Cadastros from './pages/Cadastros'
+import Certificacao from './pages/Certificacao'
 import CreditoDetalhes from './pages/CreditoDetalhes'
 import Creditos from './pages/Creditos'
 import Dashboard from './pages/Dashboard'
+import Empresas from './pages/Empresas'
 import Integridade from './pages/Integridade'
 import Login from './pages/Login'
 import Mercado from './pages/Mercado'
@@ -39,17 +42,20 @@ export default function App() {
           <Route element={<Protegida><AppLayout /></Protegida>}>
             <Route index element={<Dashboard />} />
             <Route path="projetos" element={<Projetos />} />
-            <Route path="projetos/novo" element={<Protegida perfis={['VENDEDOR', 'ADMIN']}><ProjetoFormulario /></Protegida>} />
+            <Route path="projetos/novo" element={<Protegida perfis={['VENDEDOR']}><ProjetoFormulario /></Protegida>} />
             <Route path="projetos/:id" element={<ProjetoDetalhes />} />
-            <Route path="projetos/:id/editar" element={<Protegida perfis={['VENDEDOR', 'ADMIN']}><ProjetoFormulario /></Protegida>} />
+            <Route path="projetos/:id/editar" element={<Protegida perfis={['VENDEDOR']}><ProjetoFormulario /></Protegida>} />
             <Route path="creditos" element={<Creditos />} />
             <Route path="creditos/:id" element={<CreditoDetalhes />} />
-            <Route path="mercado" element={<Protegida perfis={['ADMIN', 'VENDEDOR', 'COMPRADOR']}><Mercado /></Protegida>} />
+            <Route path="mercado" element={<Protegida perfis={['ADMINISTRADOR', 'VENDEDOR', 'COMPRADOR']}><Mercado /></Protegida>} />
             <Route path="transacoes" element={<Transacoes />} />
-            <Route path="auditoria" element={<Protegida perfis={['ADMIN', 'AUDITOR']}><Auditoria /></Protegida>} />
-            <Route path="integridade" element={<Protegida perfis={['ADMIN', 'AUDITOR']}><Integridade /></Protegida>} />
+            <Route path="auditoria" element={<Protegida perfis={['ADMINISTRADOR', 'AUDITOR']}><Auditoria /></Protegida>} />
+            <Route path="integridade" element={<Protegida perfis={['ADMINISTRADOR', 'AUDITOR']}><Integridade /></Protegida>} />
             <Route path="relatorios" element={<Relatorios />} />
-            <Route path="usuarios" element={<Protegida perfis={['ADMIN']}><Usuarios /></Protegida>} />
+            <Route path="certificacao" element={<Protegida perfis={['CERTIFICADORA']}><Certificacao /></Protegida>} />
+            <Route path="empresas" element={<Protegida perfis={['ADMINISTRADOR']}><Empresas /></Protegida>} />
+            <Route path="cadastros" element={<Protegida perfis={['ADMINISTRADOR']}><Cadastros /></Protegida>} />
+            <Route path="usuarios" element={<Protegida perfis={['ADMINISTRADOR']}><Usuarios /></Protegida>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -1,107 +1,85 @@
 import { useState, type FormEvent } from 'react'
-import { Alert, Badge, Button, Card, Carregando, Field, Icone, Modal, PageHeader, Stat, Tabela, Vazio } from '../components/ui'
+import { Alert, Badge, Button, Card, Carregando, Field, Modal, PageHeader, StatusBadge, Tabela, Vazio } from '../components/ui'
+import { useAcao } from '../hooks/useAcao'
 import { useApi } from '../hooks/useApi'
-import { useAuth } from '../hooks/useAuth'
-import { usuariosService, type UsuarioCriacao } from '../services/usuarios'
-import { data, PERFIS } from '../utils/format'
-import type { Perfil, Usuario } from '../types'
+import { organizacoesService, usuariosService } from '../services'
+import type { Perfil } from '../types'
+import { PERFIS } from '../utils/format'
 
-const VAZIO: UsuarioCriacao = { nome: '', email: '', senha: '', perfil: 'AUDITOR' }
+const NOVO = { nome: '', cpf: '', email: '', senha: '', perfil: 'AUDITOR' as Perfil, id_empresa: '', id_certificadora: '' }
 
 export default function Usuarios() {
-  const { usuario: eu } = useAuth()
-  const { dados, erro, carregando, recarregar } = useApi('usuarios', () => usuariosService.listar())
+  const lista = useApi('usuarios', () => usuariosService.listar())
+  const opcoes = useApi('opcoes', async () => ({ empresas: await organizacoesService.empresas(), certificadoras: await organizacoesService.certificadoras() }))
+  const acao = useAcao()
   const [busca, setBusca] = useState('')
-  const [perfil, setPerfil] = useState<Perfil | ''>('')
   const [aberto, setAberto] = useState(false)
-  const [form, setForm] = useState(VAZIO)
-  const [erroForm, setErroForm] = useState<string | null>(null)
-  const [erroAcao, setErroAcao] = useState<string | null>(null)
-
-  const termo = busca.toLowerCase()
-  const lista = (dados ?? []).filter((u) => (!perfil || u.perfil === perfil) && (!termo || u.nome.toLowerCase().includes(termo) || u.email.toLowerCase().includes(termo)))
-  const contar = (p: Perfil) => dados?.filter((u) => u.perfil === p).length ?? 0
+  const [f, setF] = useState(NOVO)
+  const campo = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
 
   async function criar(e: FormEvent) {
     e.preventDefault()
-    try {
-      await usuariosService.criar(form)
-      setAberto(false)
-      setForm(VAZIO)
-      recarregar()
-    } catch (err) {
-      setErroForm((err as Error).message)
-    }
+    const ok = await acao.executar(() => usuariosService.criar({
+      nome: f.nome, cpf: f.cpf.replace(/\D/g, ''), email: f.email, senha: f.senha, perfil: f.perfil,
+      id_empresa: f.id_empresa ? Number(f.id_empresa) : null, id_certificadora: f.id_certificadora ? Number(f.id_certificadora) : null,
+    }))
+    if (ok) { setAberto(false); setF(NOVO); lista.recarregar() }
   }
 
-  async function atualizar(u: Usuario, dadosNovos: Partial<Pick<Usuario, 'perfil' | 'ativo'>>) {
-    setErroAcao(null)
-    try {
-      await usuariosService.atualizar(u.id, dadosNovos)
-      recarregar()
-    } catch (err) {
-      setErroAcao((err as Error).message)
-    }
-  }
-
+  const filtrados = (lista.dados ?? []).filter((u) => `${u.nome} ${u.email}`.toLowerCase().includes(busca.toLowerCase()))
   return (
     <>
-      <PageHeader titulo="Gerenciamento de usuários" subtitulo="Criação de contas, definição de perfis e desativação de acesso."
-        acoes={<Button onClick={() => { setErroForm(null); setAberto(true) }}><Icone nome="mais" className="h-4 w-4" />Novo usuário</Button>} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Administradores" valor={contar('ADMIN')} icone="usuarios" tom="violeta" />
-        <Stat label="Vendedores" valor={contar('VENDEDOR')} icone="folha" />
-        <Stat label="Compradores" valor={contar('COMPRADOR')} icone="loja" tom="azul" />
-        <Stat label="Auditores" valor={contar('AUDITOR')} icone="escudo" tom="ambar" />
-      </div>
-      {(erro || erroAcao) && <div className="mb-4"><Alert>{erro ?? erroAcao}</Alert></div>}
+      <PageHeader titulo="Usuários" subtitulo="Vendedores e compradores pertencem a uma empresa; usuários certificadores, a uma certificadora."
+        acoes={<Button onClick={() => { setAberto(true); acao.setErro(null) }}>Novo usuário</Button>} />
       <Card>
-        <div className="mb-4 flex flex-wrap gap-3">
-          <div className="relative w-full sm:w-72">
-            <Icone nome="busca" className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input className="input pl-9" placeholder="Nome ou e-mail…" value={busca} onChange={(e) => setBusca(e.target.value)} />
-          </div>
-          <select className="input w-full sm:w-48" value={perfil} onChange={(e) => setPerfil(e.target.value as Perfil | '')} aria-label="Perfil">
-            <option value="">Todos os perfis</option>
-            {Object.entries(PERFIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </div>
-        {carregando && !dados ? <Carregando /> : lista.length === 0 ? <Vazio icone="usuarios">Nenhum usuário encontrado.</Vazio> : (
-          <Tabela colunas={['Nome', 'E-mail', 'Perfil', 'Situação', 'Criado em', '']}>
-            {lista.map((u) => (
-              <tr key={u.id} className="hover:bg-slate-50">
-                <td className="td pl-5 font-medium text-slate-800">{u.nome}{u.id === eu?.id && <span className="ml-2 text-xs text-slate-400">(você)</span>}</td>
+        <input className="input mb-4 max-w-xs" placeholder="Buscar por nome ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        {acao.erro && !aberto && <Alert>{acao.erro}</Alert>}
+        {lista.carregando ? <Carregando /> : !filtrados.length ? <Vazio>Nenhum usuário.</Vazio> : (
+          <Tabela colunas={['Nome', 'E-mail', 'Perfil', 'Vínculo', 'Situação', '']}>
+            {filtrados.map((u) => (
+              <tr key={u.id_usuario}>
+                <td className="td pl-5 font-medium">{u.nome}</td>
                 <td className="td">{u.email}</td>
-                <td className="td">
-                  <select className="input w-40 py-1" value={u.perfil} disabled={u.id === eu?.id} onChange={(e) => atualizar(u, { perfil: e.target.value as Perfil })} aria-label={`Perfil de ${u.nome}`}>
-                    {Object.entries(PERFIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                  </select>
-                </td>
-                <td className="td"><Badge valor={u.ativo ? 'ATIVO' : 'INATIVO'}>{u.ativo ? 'Ativo' : 'Inativo'}</Badge></td>
-                <td className="td">{data(u.criado_em)}</td>
-                <td className="td pr-5 text-right">
-                  {u.id !== eu?.id && <Button variant={u.ativo ? 'ghost' : 'secondary'} onClick={() => atualizar(u, { ativo: !u.ativo })}>{u.ativo ? 'Desativar' : 'Ativar'}</Button>}
-                </td>
+                <td className="td"><Badge valor={u.perfil}>{PERFIS[u.perfil]}</Badge></td>
+                <td className="td text-sm">{u.empresa?.razao_social ?? u.certificadora?.nome ?? '—'}</td>
+                <td className="td"><StatusBadge valor={u.ativo ? 'ATIVO' : 'INATIVO'} /></td>
+                <td className="td pr-5"><Button variant="ghost" onClick={async () => {
+                  if (await acao.executar(() => usuariosService.atualizar(u.id_usuario, { ativo: !u.ativo }))) lista.recarregar()
+                }}>{u.ativo ? 'Desativar' : 'Ativar'}</Button></td>
               </tr>
             ))}
           </Tabela>
         )}
       </Card>
-      <Modal titulo="Novo usuário" aberto={aberto} onFechar={() => setAberto(false)}>
-        <form onSubmit={criar} className="space-y-4">
-          {erroForm && <Alert>{erroForm}</Alert>}
-          <Field label="Nome"><input className="input" required minLength={2} maxLength={120} value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} /></Field>
-          <Field label="E-mail"><input className="input" type="email" required maxLength={160} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-          <Field label="Senha inicial" ajuda="Mínimo de 8 caracteres, com maiúsculas, minúsculas e números."><input className="input" type="password" required minLength={8} value={form.senha} onChange={(e) => setForm({ ...form, senha: e.target.value })} /></Field>
+      <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Novo usuário">
+        <form onSubmit={criar} className="grid gap-4 sm:grid-cols-2">
+          {acao.erro && <div className="sm:col-span-2"><Alert>{acao.erro}</Alert></div>}
+          <Field label="Nome" className="sm:col-span-2"><input className="input" required value={f.nome} onChange={campo('nome')} /></Field>
+          <Field label="CPF"><input className="input" required value={f.cpf} onChange={campo('cpf')} /></Field>
           <Field label="Perfil">
-            <select className="input" value={form.perfil} onChange={(e) => setForm({ ...form, perfil: e.target.value as Perfil })}>
-              {Object.entries(PERFIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <select className="input" value={f.perfil} onChange={campo('perfil')}>
+              {Object.entries(PERFIS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
             </select>
           </Field>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setAberto(false)}>Cancelar</Button>
-            <Button type="submit">Criar usuário</Button>
-          </div>
+          <Field label="E-mail"><input className="input" type="email" required value={f.email} onChange={campo('email')} /></Field>
+          <Field label="Senha inicial"><input className="input" type="password" required minLength={8} value={f.senha} onChange={campo('senha')} /></Field>
+          {(f.perfil === 'VENDEDOR' || f.perfil === 'COMPRADOR') && (
+            <Field label="Empresa" className="sm:col-span-2">
+              <select className="input" required value={f.id_empresa} onChange={campo('id_empresa')}>
+                <option value="">Selecione…</option>
+                {opcoes.dados?.empresas.map((e) => <option key={e.id_empresa} value={e.id_empresa}>{e.razao_social}</option>)}
+              </select>
+            </Field>
+          )}
+          {f.perfil === 'CERTIFICADORA' && (
+            <Field label="Certificadora" className="sm:col-span-2">
+              <select className="input" required value={f.id_certificadora} onChange={campo('id_certificadora')}>
+                <option value="">Selecione…</option>
+                {opcoes.dados?.certificadoras.map((c) => <option key={c.id_certificadora} value={c.id_certificadora}>{c.nome}</option>)}
+              </select>
+            </Field>
+          )}
+          <div className="sm:col-span-2"><Button type="submit" disabled={acao.enviando}>Criar</Button></div>
         </form>
       </Modal>
     </>

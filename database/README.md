@@ -4,7 +4,10 @@ Pasta reservada aos artefatos do banco MySQL, que é **desenvolvido manualmente 
 
 | Arquivo | Situação |
 |---|---|
-| `oficial/` | Artefatos **oficiais** entregues pelo responsável pelo banco (script SQL, DER e especificação técnica), guardados sem edição. Análise em [`docs/MAPEAMENTO_INTEGRACAO.md`](../docs/MAPEAMENTO_INTEGRACAO.md). Ainda não usados pela aplicação. |
-| `init.sql` | **Schema provisório**, criado apenas para o protótipo rodar localmente (`docker compose`) e para os testes de integração. **Não é o banco oficial.** Ele foi mantido por decisão do Diego e não deve ser evoluído sem autorização. Será substituído pelos scripts oficiais. |
+| `oficial/carbontrace.sql`, DER e especificação | Artefatos **oficiais** entregues pelo responsável pelo banco, guardados sem edição. |
+| `oficial/01_schema_consolidado.sql` | Versão do script oficial que roda do início ao fim (remove o `DROP CHECK` repetido); mesmas 19 tabelas, CHECKs e FKs. |
+| `oficial/02_ajustes_aplicacao.sql` | Ajustes autorizados pelo Diego: perfil `CERTIFICADORA`, `usuario.id_certificadora`, tabela `oferta`, `transacao.id_oferta`, `item_transacao.preco_unitario` e triggers de imutabilidade. |
+
+O `docker-compose.yml` e os testes executam `01` e depois `02`. Decisões em [`docs/DECISOES_INTEGRACAO.md`](../docs/DECISOES_INTEGRACAO.md).
 
 Regras: veja os itens 1, 2, 7 e 8 do [`PROJECT_CONTEXT.md`](../PROJECT_CONTEXT.md).

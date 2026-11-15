@@ -2,7 +2,9 @@
 
 > **Este não é o contrato oficial.** O contrato oficial será o `CONTRATO_BANCO_DE_DADOS.md`, elaborado pelo responsável de Banco de Dados junto com DER, modelo lógico, dicionário de dados e scripts SQL. Este rascunho apenas lista o que o protótipo atual usa, para servir de insumo à conversa. Após a entrega do contrato oficial, a aplicação será ajustada a ele (e não o contrário).
 
-Este documento descreve **o que a API espera do banco**. A modelagem oficial (DER, 3FN, triggers, views, procedures, índices, privilégios, backup e monitoramento) é do responsável de Banco de Dados. O arquivo `db/init.sql` é apenas uma implementação provisória deste contrato para desenvolvimento e testes.
+Este documento descreve **o que a API espera do banco**. A modelagem oficial (DER, 3FN, triggers, views, procedures, índices, privilégios, backup e monitoramento) é do responsável de Banco de Dados.
+
+> **Histórico.** Este rascunho foi superado pelos scripts oficiais em `database/oficial/` e pelo [`MAPEAMENTO_INTEGRACAO.md`](MAPEAMENTO_INTEGRACAO.md); o schema provisório `init.sql` foi removido.
 
 Se o schema oficial usar nomes diferentes, ajuste apenas `backend/app/models/` (mapeamento ORM); o restante da aplicação não precisa mudar.
 

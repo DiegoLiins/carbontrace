@@ -16,7 +16,7 @@ O frontend **nunca** acessa o MySQL: toda operação passa pela API (`/api`).
 |---|---|
 | `frontend/` | SPA React + TypeScript (`src/assets`, `components`, `pages`, `layouts`, `hooks`, `services`, `types`, `utils`), Nginx para produção |
 | `backend/` | API FastAPI (`app/config`, `core`, `routes`, `schemas`, `services`, `repositories`, `models`, `main.py`), testes em `tests/`, `requirements.txt` |
-| `database/` | Artefatos do banco. Hoje contém apenas o **schema provisório** `init.sql`, usado no protótipo e nos testes. **Não é o banco oficial** (ver [`database/README.md`](database/README.md)) |
+| `database/` | Artefatos do banco: script oficial intacto, versão consolidada e ajustes autorizados em `oficial/` (ver [`database/README.md`](database/README.md)) |
 | `docs/` | Documentação técnica (arquitetura, API, preparação da integração com o banco, contrato de integração, critérios de CO₂, segurança, deploy OCI) |
 | `tests/` | Testes entre serviços (`smoke.sh` do ambiente Docker) |
 | `docker-compose.yml` | Ambiente local (MySQL provisório + API + Web) |
@@ -65,7 +65,7 @@ docker compose exec backend python -m app.seed    # (opcional) dados FICTÍCIOS 
 - Aplicação: http://localhost:8080
 - API / Swagger: http://localhost:8000/api/docs · Health: http://localhost:8000/health
 - Administrador inicial em `development`: `admin@carbontrace.com` / `Admin@12345` (defina `ADMIN_SENHA` no `.env`)
-- Usuários do seed (**dados fictícios**, nomes com `[FICTÍCIO]`): `vendedor@demo.com`, `vendedor2@demo.com`, `comprador@demo.com`, `auditor@demo.com`, com senha `Demo@1234`
+- Usuários do seed (**dados fictícios**, nomes com `[FICTÍCIO]`): `vendedor@demo.com`, `vendedor2@demo.com`, `comprador@demo.com`, `auditor@demo.com`, `certificadora@demo.com`, com senha `Demo@1234`
 
 ## Executando em modo desenvolvimento
 
@@ -88,7 +88,7 @@ npm run dev                                       # http://localhost:5173 (proxy
 ## Testes e verificações
 
 ```bash
-# Backend: integração e segurança contra MySQL real (cria o banco carbontrace_test a partir de database/init.sql)
+# Backend: integração e segurança contra MySQL real (cria o banco carbontrace_test a partir de database/oficial/01 e 02)
 cd backend
 TEST_ADMIN_DATABASE_URL=mysql+pymysql://root:root@localhost:3306/mysql .venv/bin/pytest -q
 
@@ -102,23 +102,23 @@ O usuário administrativo do MySQL é usado **apenas** para criar/destruir o ban
 
 ## Situação dos requisitos
 
-Situação no **protótipo** (schema provisório). Nenhum requisito é considerado concluído antes da integração com o banco oficial. Evidência = teste automatizado que comprova o comportamento.
+Situação no **ambiente local** com o schema oficial (`database/oficial/01` + `02`) e dados `[FICTÍCIO]`. O banco oficial real e a OCI ainda não foram conectados. Evidência = teste automatizado (`backend/tests/`).
 
 | Requisito | Situação | Implementação | Evidência |
 |---|---|---|---|
-| RF01 Usuários e perfis | Implementado no protótipo | `POST /api/auth/registrar` (Vendedor/Comprador), `POST /api/usuarios` (Admin), JWT + RBAC no backend | `tests/test_auth.py`, `tests/test_seguranca.py` |
-| RF02 Projetos | Implementado no protótipo | `/api/projetos` (CRUD, inativação lógica, dono ou Admin) | `tests/test_fluxo.py` |
-| RF03 Geração de créditos | Implementado no protótipo | `POST /api/creditos` (status `PENDENTE`, serial único) | `tests/test_fluxo.py` |
-| RF04 Compra e venda | Implementado no protótipo | `POST /api/creditos/{id}/oferta`, `POST /api/transacoes` | `tests/test_fluxo.py` |
-| RF05 Validação pelo auditor | Implementado no protótipo | `POST /api/creditos/{id}/validar` (uma única vez) | `tests/test_fluxo.py` |
-| RF06 Venda única | Implementado no protótipo; depende das restrições do banco oficial | `SELECT … FOR UPDATE` + regra de status na API + `UNIQUE(credito_id)` (schema provisório) | `tests/test_venda_duplicada.py` (inclui compras concorrentes) |
-| RF07 Auditoria de HASH | **Padrão provisório**: algoritmo/campos/formato ainda não acordados com o responsável pelo banco | `POST /api/auditoria/hash`, `GET /api/auditoria/verificar/{entidade}/{id}` | `tests/test_imutabilidade_hash.py` |
-| RF08 Relatórios de CO₂ | Implementado no protótipo; critérios provisórios em [docs/criterios-co2.md](docs/criterios-co2.md) | `GET /api/relatorios/co2` e `/co2.csv` | `tests/test_fluxo.py` |
-| RF09 Dashboard | Implementado no protótipo | `GET /api/dashboard` + tela com Recharts | `tests/test_fluxo.py` |
-| RNF01 Imutabilidade | Depende das triggers oficiais do banco; a API traduz `SQLSTATE 45000` em HTTP 409 | Triggers do schema provisório | `tests/test_imutabilidade_hash.py` |
-| RNF02 Segurança | Implementado no protótipo | bcrypt, JWT, RBAC, rate limit de login, CORS, cabeçalhos, validação Pydantic | `tests/test_seguranca.py`, [docs/seguranca-e-testes.md](docs/seguranca-e-testes.md) |
+| RF01 Usuários e perfis | Implementado | 5 perfis oficiais; autocadastro Vendedor/Comprador com empresa `PENDENTE`; `/api/usuarios` (Administrador); JWT + RBAC | `test_auth_seguranca.py` |
+| RF02 Projetos | Implementado | `/api/projetos` por empresa, metodologias, envio à certificadora, suspensão | `test_fluxo.py` |
+| RF03 Emissão de créditos | Implementado | Crédito emitido na certificação do projeto ou na aprovação de monitoramento | `test_fluxo.py` |
+| RF04 Compra, venda e transferência | Implementado | `/api/ofertas` (preço por tCO₂e), `/api/transacoes/compras`, `/transferencias` | `test_fluxo.py` |
+| RF05 Validação/auditoria | Implementado | Certificadora decide projetos/monitoramentos; Auditor aprova/reprova transações pendentes | `test_fluxo.py` |
+| RF06 Venda única | Implementado | Saldo movido só na conclusão, com `SELECT … FOR UPDATE` em transação, carteiras, créditos e oferta | `test_concorrencia.py` |
+| RF07 Auditoria de HASH | Implementado | SHA-256 encadeado em `historico_ledger`; `/api/ledger/verificar` | `test_imutabilidade_hash.py` |
+| RF08 Relatórios de CO₂ | Implementado; premissas em [docs/criterios-co2.md](docs/criterios-co2.md) | `GET /api/relatorios/co2` e `/co2.csv` | `test_fluxo.py` |
+| RF09 Dashboard | Implementado | `GET /api/dashboard` + tela com Recharts | `test_fluxo.py` |
+| RNF01 Imutabilidade | Implementado | 10 triggers em `02_ajustes_aplicacao.sql`; `SQLSTATE 45000` vira HTTP 409 | `test_imutabilidade_hash.py` |
+| RNF02 Segurança | Implementado | bcrypt, JWT, RBAC, rate limit, CORS, cabeçalhos, Pydantic, usuário MySQL restrito | `test_auth_seguranca.py` |
 | RNF03 OCI | Preparado, **não implantado** | `docker-compose.oci.yml`, [docs/deploy-oci.md](docs/deploy-oci.md) | — |
-| RNF04 Backup e recuperação | Pendente (responsável pelo banco; aplicação ainda precisa de teste de reconexão) | `pool_pre_ping`/`pool_recycle` | — |
+| RNF04 Backup e recuperação | Pendente (responsável pelo banco); API reconecta sozinha | `pool_pre_ping`/`pool_recycle`, 503 `BANCO_INDISPONIVEL` | — |
 | RNF05 Monitoramento | Pendente | Apenas `GET /api/health` | — |
 
 Veja a pasta [`docs/`](docs/) para os detalhes.

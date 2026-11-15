@@ -1,7 +1,94 @@
-export * from './usuarios'
-export * from './projetos'
-export * from './creditos'
-export * from './transacoes'
-export * from './auditoria'
-export * from './relatorios'
-export * from './dashboard'
+/** Tipos espelhando os contratos da API (schema oficial do banco + ajustes autorizados). */
+
+export type Perfil = 'ADMINISTRADOR' | 'VENDEDOR' | 'COMPRADOR' | 'AUDITOR' | 'CERTIFICADORA'
+export type StatusEmpresa = 'PENDENTE' | 'ATIVA' | 'INATIVA'
+export type StatusProjeto = 'EM_ANALISE' | 'AGUARDANDO_CERTIFICACAO' | 'APROVADO' | 'REJEITADO' | 'SUSPENSO'
+export type StatusMonitoramento = 'EM_ANDAMENTO' | 'CONCLUIDO' | 'APROVADO' | 'REPROVADO'
+export type TipoRegistro = 'EMISSAO' | 'REDUCAO' | 'REMOCAO'
+export type StatusCredito = 'DISPONIVEL' | 'RESERVADO' | 'VENDIDO' | 'CANCELADO'
+export type StatusOferta = 'ATIVA' | 'ENCERRADA' | 'CANCELADA'
+export type StatusTransacao = 'PENDENTE' | 'CONCLUIDA' | 'CANCELADA'
+export type Decimal = string
+
+export interface EmpresaResumo { id_empresa: number; razao_social: string; nome_fantasia: string | null; status: StatusEmpresa }
+export interface Empresa extends EmpresaResumo { cnpj: string; email: string | null; data_cadastro: string | null }
+export interface CertificadoraResumo { id_certificadora: number; nome: string; status: string }
+export interface Certificadora extends CertificadoraResumo {
+  cnpj: string; licenca: string | null; email: string | null; site: string | null; pais: string; data_cadastro: string | null
+}
+export interface Metodologia { id_metodologia: number; nome: string; versao: string; descricao: string | null; ativo: boolean }
+
+export interface UsuarioResumo { id_usuario: number; nome: string; perfil: Perfil }
+export interface Usuario extends UsuarioResumo {
+  cpf: string; email: string; ativo: boolean; criado_em: string | null
+  id_empresa: number | null; id_certificadora: number | null
+  empresa: EmpresaResumo | null; certificadora: CertificadoraResumo | null
+}
+
+export interface ProjetoResumo { id_projeto: number; nome: string; tipo: string | null; status: StatusProjeto; id_empresa: number; empresa: EmpresaResumo }
+export interface Projeto extends ProjetoResumo {
+  descricao: string | null; localizacao: string | null; area_hectares: Decimal | null
+  data_inicio: string | null; data_termino_prevista: string | null; data_termino_real: string | null; criado_em: string | null
+  id_certificadora: number | null; certificadora: CertificadoraResumo | null; responsavel: UsuarioResumo; metodologias: Metodologia[]
+}
+export interface ProjetoEntrada {
+  nome: string; descricao?: string | null; tipo?: string | null; localizacao?: string | null; area_hectares?: string | null
+  data_inicio?: string | null; data_termino_prevista?: string | null; id_certificadora?: number | null; metodologias?: number[]
+}
+export interface RegistroEmissao { id_registro: number; tipo: TipoRegistro; quantidade_tco2e: Decimal; data_registro: string; descricao: string | null }
+export interface Monitoramento {
+  id_monitoramento: number; id_projeto: number; periodo_inicio: string; periodo_fim: string; descricao: string | null
+  status: StatusMonitoramento; detalhamento_status: string | null; registrado_em: string | null
+  registros: RegistroEmissao[]; saldo_liquido_tco2e: Decimal
+}
+export interface Evidencia {
+  id_evidencia: number; id_projeto: number; id_monitoramento: number | null; titulo: string; descricao: string | null
+  tipo: string; caminho_arquivo: string; data_envio: string
+}
+
+export interface Credito {
+  id_credito: number; id_projeto: number; id_monitoramento: number | null; codigo_rastreabilidade: string
+  quantidade_tco2e: Decimal; origem_emissao: 'APROVACAO_PROJETO' | 'MONITORAMENTO'; data_emissao: string; status: StatusCredito
+  projeto: ProjetoResumo
+}
+export interface Carteira {
+  id_carteira_credito: number; id_empresa: number; quantidade_disponivel: Decimal; quantidade_bloqueada: Decimal
+  atualizado_em: string | null; credito: Credito
+}
+export interface Oferta {
+  id_oferta: number; id_empresa: number; empresa: EmpresaResumo; credito: Credito; quantidade_ofertada: Decimal
+  quantidade_restante: Decimal; preco_tco2e: Decimal; status: StatusOferta; criado_em: string
+}
+
+export interface ItemTransacao { id_credito: number; quantidade: Decimal; preco_unitario: Decimal | null; credito: { id_credito: number; codigo_rastreabilidade: string; id_projeto: number } }
+export interface AuditoriaTransacao { id_auditoria: number; resultado: 'APROVADA' | 'REPROVADA' | 'PENDENTE'; parecer: string | null; data_auditoria: string; auditor: UsuarioResumo }
+export interface Transacao {
+  id_transacao: number; tipo: 'COMPRA_VENDA' | 'TRANSFERENCIA'; status: StatusTransacao; data_transacao: string; descricao: string | null
+  id_oferta: number | null; empresa_origem: EmpresaResumo; empresa_destino: EmpresaResumo; solicitante: UsuarioResumo
+  itens: ItemTransacao[]; auditorias: AuditoriaTransacao[]; quantidade_total: Decimal; valor_total: Decimal | null
+}
+
+export interface Pagina<T> { itens: T[]; total: number; pagina: number; tamanho: number }
+export interface EloLedger { id_historico: number; id_transacao: number; hash_anterior: string | null; hash_atual: string; dados_registro: Record<string, unknown>; registrado_em: string }
+export interface Verificacao {
+  integro: boolean; total_registros: number; registros_integros: number; executado_em: string
+  divergencias: { id_historico: number | null; id_transacao: number | null; motivo: string }[]
+}
+export interface VerificacaoTransacao { id_transacao: number; registrado: boolean; integro: boolean; hash_atual: string | null; motivos: string[] }
+export interface Log { id_log: number; id_usuario: number | null; acao: string; entidade: string; id_registro_afetado: string | null; detalhes: unknown; data_hora: string; endereco_ip: string | null }
+
+export interface Par { creditos: number; tco2e: Decimal }
+export interface Dashboard {
+  projetos: { total: number; aguardando_validacao: number; aprovados: number; por_status: Record<string, number> }
+  creditos: { emitidos: Par; ofertados: Par; comercializados: Par; por_status: ({ status: string } & Par)[] }
+  transacoes: { total: number; por_status: Record<string, number>; valor_total: Decimal }
+  co2_evitado_tco2e: Decimal
+  evolucao_emissoes: ({ mes: string } & Par)[]
+  evolucao_transacoes: { mes: string; transacoes: number; tco2e: Decimal; valor: Decimal }[]
+  por_tipo_projeto: ({ tipo: string } & Par)[]
+  top_projetos: { id_projeto: number; nome: string; emitido_tco2e: Decimal; comercializado_tco2e: Decimal }[]
+}
+export interface LinhaRelatorio {
+  id_projeto: number; nome: string; tipo: string | null; status: StatusProjeto; id_empresa: number
+  creditos: number; emitido_tco2e: Decimal; comercializado_tco2e: Decimal
+}

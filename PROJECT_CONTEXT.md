@@ -54,7 +54,7 @@ carbontrace/
 │   ├── app/           config, core, routes, schemas, services, repositories, models, main.py
 │   ├── tests/         testes de integração e segurança (pytest + MySQL)
 │   └── requirements.txt
-├── database/          artefatos do banco (hoje apenas o schema PROVISÓRIO init.sql)
+├── database/          artefatos do banco (scripts oficiais em database/oficial/)
 ├── docs/              documentação técnica
 ├── tests/             testes entre serviços (smoke test do ambiente Docker)
 ├── .env.example  .gitignore  README.md  PROJECT_CONTEXT.md  docker-compose.yml
@@ -77,7 +77,7 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 | `schemas/` | Contratos Pydantic de entrada/saída e validação de dados recebidos | Acessar banco |
 | `services/` | Regras de negócio (RF02–RF09), fronteira transacional (`commit`/`rollback`), concorrência (`FOR UPDATE`), cadeia de HASH. Lança erros de domínio | Conhecer `Request`/`HTTPException` |
 | `repositories/` | Consultas SQLAlchemy reutilizáveis (buscar, listar com filtros, bloquear) | Decidir regra de negócio ou fazer `commit` |
-| `models/` | Mapeamento ORM do schema **fornecido pelo responsável pelo banco** (hoje provisório) | Definir estrutura nova de banco |
+| `models/` | Mapeamento ORM do schema **fornecido pelo responsável pelo banco** (oficial + ajustes autorizados) | Definir estrutura nova de banco |
 | `auth/` | Hash de senha (bcrypt), JWT, `usuario_atual`, `exigir_perfis` | — |
 | `config/` | `Settings` lidas de variáveis de ambiente / `.env` | Conter credenciais reais |
 | `core/` | Infraestrutura transversal: sessão do banco, erros e handlers, HASH canônico, logging | Regra de negócio |
@@ -99,22 +99,25 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 | Tela | Rota | Perfis no menu |
 |---|---|---|
 | Login | `/login` | público |
-| Cadastro de usuários (autocadastro Vendedor/Comprador) | `/registrar` | público |
+| Cadastro (autocadastro Vendedor/Comprador + empresa) | `/registrar` | público |
 | Dashboard | `/` | todos |
 | Listagem de projetos | `/projetos` | todos |
-| Cadastro / edição de projeto | `/projetos/novo`, `/projetos/:id/editar` | Vendedor, Admin |
-| Detalhes do projeto | `/projetos/:id` | todos |
-| Créditos | `/creditos` | todos |
-| Detalhes do crédito | `/creditos/:id` | todos |
-| Marketplace | `/mercado` | Admin, Vendedor, Comprador |
+| Cadastro / edição de projeto | `/projetos/novo`, `/projetos/:id/editar` | Vendedor |
+| Detalhes do projeto (monitoramentos, créditos, evidências) | `/projetos/:id` | todos |
+| Créditos e carteira da empresa | `/creditos` | todos |
+| Detalhes do crédito (anúncios, anunciar, transferir) | `/creditos/:id` | todos |
+| Marketplace (ofertas) | `/mercado` | Administrador, Vendedor, Comprador |
 | Histórico de transações | `/transacoes` | todos (escopo definido pelo backend) |
-| Módulo de auditoria (validação + auditoria de HASH) | `/auditoria` | Admin, Auditor |
-| Histórico de integridade (cadeia de HASH) | `/integridade` | Admin, Auditor |
+| Certificação de projetos e monitoramentos | `/certificacao` | Certificadora |
+| Auditoria de transações pendentes | `/auditoria` | Administrador, Auditor |
+| Histórico de integridade (ledger SHA-256) | `/integridade` | Administrador, Auditor |
 | Relatórios ambientais | `/relatorios` | todos |
-| Gerenciamento de usuários | `/usuarios` | Admin |
+| Empresas | `/empresas` | Administrador |
+| Certificadoras e metodologias | `/cadastros` | Administrador |
+| Gerenciamento de usuários | `/usuarios` | Administrador |
 
 - O menu e o bloqueio de rotas no frontend são **apenas navegação**: não são mecanismo de segurança. Cada operação é autorizada no backend.
-- Dashboard: a tela depende só do tipo `IndicadoresDashboard`; a origem dos dados fica em `services/dashboard.ts`. Créditos (lotes) e tCO₂e são exibidos separadamente. Premissas em `docs/criterios-co2.md`. **Pendência:** "projetos aguardando validação/aprovados" são derivados dos créditos, porque o modelo atual não valida projetos; precisa de alinhamento com o responsável pelo banco.
+- Dashboard: os totais vêm prontos de `GET /api/dashboard` (tipo `Dashboard` em `types/index.ts`). Créditos (lotes) e tCO₂e são exibidos separadamente. Premissas em `docs/criterios-co2.md`.
 - Modo de demonstração (`VITE_MODO_DEMONSTRACAO`, padrão ativo): aviso permanente de dados fictícios no topo das telas e contas fictícias na tela de login. Os dados vêm da API com o seed `[FICTÍCIO]`; o frontend não contém dados próprios.
 
 ### Padrões de nomenclatura
@@ -178,9 +181,9 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 
 | Item | Situação | Ação necessária |
 |---|---|---|
-| `database/init.sql` | **Provisório.** Foi criado antes da definição destas regras, apenas para o protótipo rodar e os testes executarem. Não é o banco oficial. | Substituir pelos scripts oficiais assim que entregues (regras 1 e 2). Não evoluir este arquivo sem autorização. |
+| Banco local | Criado com `database/oficial/01_schema_consolidado.sql` + `02_ajustes_aplicacao.sql` (o original `carbontrace.sql` fica intacto). O schema provisório `init.sql` foi removido. | Conectar ao banco oficial real só após aprovação, com usuário restrito (sem `root`). |
 | `docs/contrato-integracao.md` | **Rascunho** do que a aplicação precisa do banco, não é o contrato oficial. | Substituir/alinhar com `CONTRATO_BANCO_DE_DADOS.md`. |
-| Padrão de HASH (`backend/app/core/hashing.py`) | **Provisório** (SHA-256 sobre JSON canônico + encadeamento). Ainda não foi acordado com o responsável pelo banco. | Definir algoritmo, campos e formato em conjunto (regra 8) e ajustar o código. |
+| Padrão de HASH (`backend/app/core/hashing.py`) | SHA-256 de `hash_anterior` + JSON canônico da transação concluída, gravado em `historico_ledger` (aprovado pelo Diego). | Nenhuma. |
 | Dados de demonstração (`backend/app/seed.py`) | Nomes de usuários e projetos marcados com `[FICTÍCIO]`. | Remover após integração com dados reais (regra 14). |
 | Critérios de CO₂ evitado | Documentados em `docs/criterios-co2.md` (critério provisório da aplicação). | Validar os critérios com a equipe. |
 | Testes automatizados | O usuário administrativo é usado **apenas** para criar/destruir o banco isolado `carbontrace_test` e simular adulterações. A API, inclusive nos testes, conecta com usuário restrito (`SELECT, INSERT, UPDATE`). | Nenhuma. |

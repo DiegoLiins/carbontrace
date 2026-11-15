@@ -1,96 +1,75 @@
-import { useMemo, useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, Card, Carregando, Hash, Icone, PageHeader, Stat, Vazio } from '../components/ui'
-import { ComprarCreditoModal } from '../components/creditos/ModaisCredito'
+import { Alert, Button, Card, Carregando, Field, Modal, PageHeader, Tabela, Vazio } from '../components/ui'
+import { useAcao } from '../hooks/useAcao'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
-import { creditosService } from '../services/creditos'
-import { moeda, TIPOS, toneladas, valorTotal } from '../utils/format'
-import type { Credito, TipoProjeto } from '../types'
-
-type Ordem = 'recentes' | 'menor_preco' | 'maior_volume'
+import { creditosService, transacoesService } from '../services'
+import type { Oferta } from '../types'
+import { moeda, numero, tipoProjeto, toneladas } from '../utils/format'
 
 export default function Mercado() {
   const { usuario, tem } = useAuth()
-  const { dados, erro, carregando, recarregar } = useApi('mercado', () => creditosService.listar({ a_venda: true, status: 'VALIDADO' }))
+  const ofertas = useApi('ofertas', () => creditosService.ofertas())
+  const acao = useAcao()
   const [busca, setBusca] = useState('')
-  const [tipo, setTipo] = useState<TipoProjeto | ''>('')
-  const [ordem, setOrdem] = useState<Ordem>('recentes')
-  const [selecionado, setSelecionado] = useState<Credito | null>(null)
-  const [msg, setMsg] = useState<string | null>(null)
+  const [oferta, setOferta] = useState<Oferta | null>(null)
+  const [qtd, setQtd] = useState('')
+  const [ok, setOk] = useState<string | null>(null)
 
-  const lista = useMemo(() => {
-    const termo = busca.toLowerCase()
-    const filtrada = (dados ?? []).filter((c) => (!tipo || c.projeto.tipo === tipo) && (!termo || c.projeto.nome.toLowerCase().includes(termo) || c.codigo_serial.toLowerCase().includes(termo)))
-    if (ordem === 'menor_preco') return [...filtrada].sort((a, b) => Number(a.preco_tonelada) - Number(b.preco_tonelada))
-    if (ordem === 'maior_volume') return [...filtrada].sort((a, b) => Number(b.toneladas_co2) - Number(a.toneladas_co2))
-    return filtrada
-  }, [dados, busca, tipo, ordem])
+  async function comprar(e: FormEvent) {
+    e.preventDefault()
+    if (!oferta) return
+    const t = await acao.executar(() => transacoesService.comprar({ id_oferta: oferta.id_oferta, quantidade: qtd, preco_esperado: oferta.preco_tco2e }))
+    if (t) {
+      setOferta(null)
+      setOk(`Pedido #${t.id_transacao} criado como PENDENTE. O saldo só é transferido depois da aprovação do auditor.`)
+      ofertas.recarregar()
+    }
+  }
 
-  const totalT = (dados ?? []).reduce((s, c) => s + Number(c.toneladas_co2), 0)
-  const precoMedio = dados?.length ? (dados.reduce((s, c) => s + Number(c.preco_tonelada), 0) / dados.length) : 0
-
+  const lista = (ofertas.dados ?? []).filter((o) => `${o.credito.projeto.nome} ${o.empresa.razao_social}`.toLowerCase().includes(busca.toLowerCase()))
   return (
     <>
-      <PageHeader titulo="Marketplace de créditos" subtitulo="Somente créditos validados por auditores e ofertados pelos proprietários aparecem aqui. Cada crédito só pode ser vendido uma vez." />
-      {msg && <div className="mb-4"><Alert tipo="sucesso">{msg}</Alert></div>}
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Stat label="Ofertas disponíveis" valor={dados?.length ?? '—'} icone="loja" />
-        <Stat label="Volume ofertado" valor={toneladas(totalT)} icone="globo" tom="azul" />
-        <Stat label="Preço médio por tonelada" valor={moeda(precoMedio)} icone="moeda" tom="ambar" />
-      </div>
-      <Card className="mb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-72">
-            <Icone nome="busca" className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input className="input pl-9" placeholder="Projeto ou serial…" value={busca} onChange={(e) => setBusca(e.target.value)} />
-          </div>
-          <select className="input w-full sm:w-56" value={tipo} onChange={(e) => setTipo(e.target.value as TipoProjeto | '')} aria-label="Tipo de projeto">
-            <option value="">Todos os tipos</option>
-            {Object.entries(TIPOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-          <select className="input w-full sm:w-48" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar">
-            <option value="recentes">Mais recentes</option>
-            <option value="menor_preco">Menor preço/t</option>
-            <option value="maior_volume">Maior volume</option>
-          </select>
-        </div>
+      <PageHeader titulo="Marketplace" subtitulo="Anúncios ativos de créditos. O preço é por tCO₂e; a compra fica pendente até a auditoria." />
+      {ok && <div className="mb-4"><Alert tipo="sucesso">{ok}</Alert></div>}
+      <Card>
+        <input className="input mb-4 max-w-xs" placeholder="Buscar projeto ou empresa" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        {ofertas.erro && <Alert>{ofertas.erro}</Alert>}
+        {ofertas.carregando ? <Carregando /> : !lista.length ? <Vazio icone="loja">Nenhum anúncio ativo.</Vazio> : (
+          <Tabela colunas={['Projeto', 'Vendedor', 'Disponível', 'Preço por tCO₂e', '']}>
+            {lista.map((o) => (
+              <tr key={o.id_oferta}>
+                <td className="td pl-5">
+                  <Link to={`/creditos/${o.credito.id_credito}`} className="font-medium text-brand-700 hover:underline">{o.credito.projeto.nome}</Link>
+                  <p className="text-xs text-slate-500">{tipoProjeto(o.credito.projeto.tipo)} · {o.credito.codigo_rastreabilidade}</p>
+                </td>
+                <td className="td">{o.empresa.razao_social}</td>
+                <td className="td">{toneladas(o.quantidade_restante)}</td>
+                <td className="td font-semibold">{moeda(o.preco_tco2e)}</td>
+                <td className="td pr-5">
+                  {tem('COMPRADOR', 'VENDEDOR') && o.id_empresa !== usuario?.id_empresa &&
+                    <Button onClick={() => { setOferta(o); setQtd(''); acao.setErro(null) }}>Comprar</Button>}
+                </td>
+              </tr>
+            ))}
+          </Tabela>
+        )}
       </Card>
-      {erro && <Alert>{erro}</Alert>}
-      {carregando && !dados && <Carregando />}
-      {dados && lista.length === 0 && <Card><Vazio icone="loja">Nenhuma oferta encontrada.</Vazio></Card>}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {lista.map((c) => (
-          <article key={c.id} className="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-sm transition hover:shadow-md">
-            <div className="rounded-t-2xl bg-gradient-to-br from-brand-700 to-emerald-500 p-5 text-white">
-              <p className="text-xs font-medium text-brand-100">{TIPOS[c.projeto.tipo]} · ano {c.ano_referencia}</p>
-              <h3 className="mt-1 line-clamp-2 font-semibold">{c.projeto.nome}</h3>
-              <p className="mt-3 text-3xl font-bold">{toneladas(c.toneladas_co2)}</p>
-            </div>
-            <div className="flex flex-1 flex-col p-5">
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="label">Preço por tonelada</p>
-                  <p className="font-semibold text-slate-800">{moeda(c.preco_tonelada)}</p>
-                </div>
-                <div className="text-right">
-                  <p className="label">Total</p>
-                  <p className="text-lg font-bold text-brand-700">{moeda(valorTotal(c.preco_tonelada, c.toneladas_co2))}</p>
-                </div>
-              </div>
-              <div className="mt-4 space-y-1 text-xs text-slate-500">
-                <p className="truncate">Vendedor: {c.proprietario.nome}</p>
-                <p className="flex items-center gap-1">HASH <Hash valor={c.hash_registro} /></p>
-              </div>
-              <div className="mt-auto flex gap-2 pt-4">
-                <Link to={`/creditos/${c.id}`} className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-medium text-slate-700 hover:bg-slate-50">Detalhes</Link>
-                {tem('COMPRADOR') && c.proprietario.id !== usuario?.id && <Button className="flex-1" onClick={() => setSelecionado(c)}>Comprar</Button>}
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-      {selecionado && <ComprarCreditoModal credito={selecionado} onFechar={() => setSelecionado(null)} onOk={(m) => { setSelecionado(null); setMsg(m); recarregar() }} />}
+      <Modal aberto={!!oferta} onFechar={() => setOferta(null)} titulo="Solicitar compra">
+        {oferta && (
+          <form onSubmit={comprar} className="space-y-4">
+            {acao.erro && <Alert>{acao.erro}</Alert>}
+            <p className="text-sm text-slate-600">{oferta.credito.projeto.nome} — {moeda(oferta.preco_tco2e)} por tCO₂e, até {toneladas(oferta.quantidade_restante)}.</p>
+            <Field label="Quantidade (tCO₂e)">
+              <input className="input" type="number" step="0.0001" min="0.0001" max={oferta.quantidade_restante} required value={qtd} onChange={(e) => setQtd(e.target.value)} />
+            </Field>
+            <p className="text-sm">Valor estimado: <strong>{moeda(Number(qtd || 0) * Number(oferta.preco_tco2e))}</strong> ({numero(qtd || 0)} × {moeda(oferta.preco_tco2e)})</p>
+            <Alert tipo="info">A compra fica PENDENTE. Nada é reservado: o saldo é conferido e transferido só quando o auditor aprovar.</Alert>
+            <Button type="submit" disabled={acao.enviando}>Confirmar pedido</Button>
+          </form>
+        )}
+      </Modal>
     </>
   )
 }

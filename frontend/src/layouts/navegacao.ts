@@ -15,18 +15,26 @@ export const MENU: { secao: string; itens: ItemMenu[] }[] = [
     secao: 'Mercado',
     itens: [
       { to: '/projetos', label: 'Projetos ambientais', icone: 'folha' },
-      { to: '/creditos', label: 'Créditos', icone: 'moeda' },
-      { to: '/mercado', label: 'Marketplace', icone: 'loja', perfis: ['ADMIN', 'VENDEDOR', 'COMPRADOR'] },
+      { to: '/creditos', label: 'Créditos e carteira', icone: 'moeda' },
+      { to: '/mercado', label: 'Marketplace', icone: 'loja', perfis: ['ADMINISTRADOR', 'VENDEDOR', 'COMPRADOR'] },
       { to: '/transacoes', label: 'Transações', icone: 'setas' },
     ],
   },
   {
-    secao: 'Integridade',
+    secao: 'Validação e integridade',
     itens: [
-      { to: '/auditoria', label: 'Auditoria', icone: 'escudo', perfis: ['ADMIN', 'AUDITOR'] },
-      { to: '/integridade', label: 'Histórico de integridade', icone: 'cadeia', perfis: ['ADMIN', 'AUDITOR'] },
+      { to: '/certificacao', label: 'Certificação', icone: 'check', perfis: ['CERTIFICADORA'] },
+      { to: '/auditoria', label: 'Auditoria de transações', icone: 'escudo', perfis: ['ADMINISTRADOR', 'AUDITOR'] },
+      { to: '/integridade', label: 'Histórico de integridade', icone: 'cadeia', perfis: ['ADMINISTRADOR', 'AUDITOR'] },
     ],
   },
   { secao: 'Relatórios', itens: [{ to: '/relatorios', label: 'Relatórios ambientais', icone: 'documento' }] },
-  { secao: 'Administração', itens: [{ to: '/usuarios', label: 'Usuários', icone: 'usuarios', perfis: ['ADMIN'] }] },
+  {
+    secao: 'Administração',
+    itens: [
+      { to: '/empresas', label: 'Empresas', icone: 'loja', perfis: ['ADMINISTRADOR'] },
+      { to: '/cadastros', label: 'Certificadoras e metodologias', icone: 'documento', perfis: ['ADMINISTRADOR'] },
+      { to: '/usuarios', label: 'Usuários', icone: 'usuarios', perfis: ['ADMINISTRADOR'] },
+    ],
+  },
 ]

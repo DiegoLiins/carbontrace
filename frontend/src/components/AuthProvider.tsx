@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { setUnauthorizedHandler, tokenStore } from '../services/api'
-import { authService } from '../services/auth'
+import { authService } from '../services'
 import type { Perfil, Usuario } from '../types'
 import { AuthContext } from '../hooks/useAuth'
 

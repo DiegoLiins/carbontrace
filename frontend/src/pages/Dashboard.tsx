@@ -1,26 +1,27 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Alert, Badge, ButtonLink, Card, Carregando, Icone, PageHeader, Tabela, Vazio, type NomeIcone } from '../components/ui'
+import { Alert, Badge, ButtonLink, Card, Carregando, Icone, PageHeader, Vazio, type NomeIcone } from '../components/ui'
 import { AlternarUnidade, type Unidade } from '../components/dashboard/AlternarUnidade'
 import { Indicador } from '../components/dashboard/Indicador'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
-import { carregarIndicadores } from '../services/dashboard'
+import { relatoriosService } from '../services'
+import type { Perfil } from '../types'
 import { MODO_DEMONSTRACAO } from '../utils/ambiente'
-import { dataHora, moeda, numero, PERFIS, STATUS_CREDITO, TIPOS, toneladas } from '../utils/format'
-import type { Perfil, StatusCredito } from '../types'
+import { inteiro, moeda, numero, PERFIS, status as rotulo, tipoProjeto, toneladas } from '../utils/format'
 
-const CORES_STATUS: Record<StatusCredito, string> = { PENDENTE: '#f59e0b', VALIDADO: '#10b981', VENDIDO: '#0ea5e9', REJEITADO: '#f43f5e' }
+const CORES_STATUS: Record<string, string> = { DISPONIVEL: '#10b981', RESERVADO: '#f59e0b', VENDIDO: '#0ea5e9', CANCELADO: '#f43f5e' }
 const CORES = ['#059669', '#0ea5e9', '#f59e0b', '#8b5cf6', '#f43f5e', '#14b8a6', '#64748b']
-const inteiro = new Intl.NumberFormat('pt-BR')
+const CORES_PROJETO: Record<string, string> = { EM_ANALISE: '#f59e0b', AGUARDANDO_CERTIFICACAO: '#fbbf24', APROVADO: '#10b981', REJEITADO: '#f43f5e', SUSPENSO: '#64748b' }
 const rotuloMes = (m: string) => { const [a, mm] = m.split('-'); return `${mm}/${a.slice(2)}` }
+const n = (v: string | number) => Number(v)
 
 const ATALHOS: Record<Perfil, { to: string; label: string; icone: NomeIcone }[]> = {
-  ADMIN: [{ to: '/usuarios', label: 'Gerenciar usuários', icone: 'usuarios' }, { to: '/integridade', label: 'Histórico de integridade', icone: 'cadeia' }],
-  VENDEDOR: [{ to: '/projetos/novo', label: 'Cadastrar projeto', icone: 'mais' }, { to: '/creditos', label: 'Meus créditos', icone: 'moeda' }],
-  COMPRADOR: [{ to: '/mercado', label: 'Explorar marketplace', icone: 'loja' }, { to: '/transacoes', label: 'Minhas compras', icone: 'setas' }],
-  AUDITOR: [{ to: '/auditoria', label: 'Validar créditos pendentes', icone: 'escudo' }, { to: '/integridade', label: 'Cadeia de HASH', icone: 'cadeia' }],
+  ADMINISTRADOR: [{ to: '/empresas', label: 'Aprovar empresas', icone: 'loja' }, { to: '/usuarios', label: 'Gerenciar usuários', icone: 'usuarios' }],
+  VENDEDOR: [{ to: '/projetos/novo', label: 'Cadastrar projeto', icone: 'mais' }, { to: '/creditos', label: 'Minha carteira', icone: 'moeda' }],
+  COMPRADOR: [{ to: '/mercado', label: 'Explorar marketplace', icone: 'loja' }, { to: '/transacoes', label: 'Minhas transações', icone: 'setas' }],
+  AUDITOR: [{ to: '/auditoria', label: 'Transações pendentes', icone: 'escudo' }, { to: '/integridade', label: 'Cadeia de HASH', icone: 'cadeia' }],
+  CERTIFICADORA: [{ to: '/certificacao', label: 'Projetos e monitoramentos', icone: 'check' }],
 }
 
 function Secao({ titulo, descricao }: { titulo: string; descricao: string }) {
@@ -34,22 +35,25 @@ function Secao({ titulo, descricao }: { titulo: string; descricao: string }) {
 
 export default function Dashboard() {
   const { usuario } = useAuth()
-  const { dados: d, erro } = useApi('indicadores', carregarIndicadores)
+  const { dados: d, erro } = useApi('dashboard', relatoriosService.dashboard)
   const [unidadeStatus, setUnidadeStatus] = useState<Unidade>('creditos')
   const [unidadeTipo, setUnidadeTipo] = useState<Unidade>('toneladas')
 
   if (erro) return <Alert>{erro}</Alert>
   if (!d || !usuario) return <Carregando />
 
-  const status = d.porStatus.map((s) => ({ nome: STATUS_CREDITO[s.status], valor: unidadeStatus === 'creditos' ? s.creditos : s.toneladas, cor: CORES_STATUS[s.status] })).filter((s) => s.valor > 0)
-  const tipos = d.porTipo.map((t) => ({ nome: TIPOS[t.tipo], valor: unidadeTipo === 'creditos' ? t.creditosAprovados : t.toneladasEvitadas }))
-  const evolucao = d.evolucaoMensal.map((m) => ({ ...m, rotulo: rotuloMes(m.mes) }))
+  const valor = (u: Unidade, p: { creditos: number; tco2e: string }) => (u === 'creditos' ? p.creditos : n(p.tco2e))
+  const status = d.creditos.por_status.map((s) => ({ nome: rotulo(s.status), valor: valor(unidadeStatus, s), cor: CORES_STATUS[s.status] ?? '#94a3b8' })).filter((s) => s.valor > 0)
+  const tipos = d.por_tipo_projeto.map((t) => ({ nome: tipoProjeto(t.tipo), valor: valor(unidadeTipo, t) }))
+  const projetos = Object.entries(d.projetos.por_status).map(([s, q]) => ({ nome: rotulo(s), valor: q, cor: CORES_PROJETO[s] ?? '#94a3b8' }))
+  const emissoes = d.evolucao_emissoes.map((m) => ({ rotulo: rotuloMes(m.mes), creditos: m.creditos, tco2e: n(m.tco2e) }))
+  const transacoes = d.evolucao_transacoes.map((m) => ({ rotulo: rotuloMes(m.mes), transacoes: m.transacoes, tco2e: n(m.tco2e) }))
   const funil = [
-    { etapa: 'Registradas', toneladas: d.creditos.gerados.toneladas - d.creditos.rejeitados.toneladas, cor: '#94a3b8' },
-    { etapa: 'Validadas (evitadas)', toneladas: d.toneladasEvitadas, cor: '#10b981' },
-    { etapa: 'Comercializadas', toneladas: d.creditos.comercializados.toneladas, cor: '#0ea5e9' },
+    { etapa: 'Emitidas', toneladas: n(d.creditos.emitidos.tco2e), cor: '#10b981' },
+    { etapa: 'Em anúncios', toneladas: n(d.creditos.ofertados.tco2e), cor: '#14b8a6' },
+    { etapa: 'Comercializadas', toneladas: n(d.creditos.comercializados.tco2e), cor: '#0ea5e9' },
   ]
-  const formatar = (u: Unidade) => (v: number) => (u === 'creditos' ? `${inteiro.format(v)} créditos` : toneladas(v))
+  const formatar = (u: Unidade) => (v: unknown) => (u === 'creditos' ? `${inteiro(Number(v))} créditos` : toneladas(Number(v)))
 
   return (
     <>
@@ -60,68 +64,81 @@ export default function Dashboard() {
         ))} />
 
       <Alert tipo="info">
-        <strong>Créditos ≠ toneladas.</strong> Nesta plataforma, cada <strong>crédito</strong> é um lote registrado por um projeto em um ano de referência, com sua própria quantidade de <strong>tCO₂e</strong>. Por isso, os indicadores mostram separadamente a <em>quantidade de créditos</em> e a <em>soma de toneladas</em>.
+        <strong>Créditos ≠ toneladas.</strong> Cada <strong>crédito</strong> é um lote emitido para um projeto (na aprovação do projeto ou de um monitoramento), com sua própria quantidade de <strong>tCO₂e</strong>, que pode ser vendida em partes. Por isso, os indicadores mostram separadamente a <em>quantidade de lotes</em> e a <em>soma de toneladas</em>.
       </Alert>
 
-      <Secao titulo="Projetos ambientais" descricao="Contagem de projetos. No modelo atual, quem passa por validação são os créditos; os indicadores de projeto abaixo são derivados dos créditos de cada projeto." />
+      <Secao titulo="Projetos ambientais" descricao="Projetos são certificados por uma certificadora antes de emitir créditos." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Indicador titulo="Total de projetos" valor={inteiro.format(d.projetos.total)} unidade="projetos" secundario={`${d.projetos.ativos} ativos`} icone="folha" />
-        <Indicador titulo="Aguardando validação" valor={inteiro.format(d.projetos.comCreditosPendentes)} unidade="projetos" tom="ambar" icone="relogio"
-          ajuda="Projetos com pelo menos um crédito pendente de validação." />
-        <Indicador titulo="Aprovados" valor={inteiro.format(d.projetos.comCreditosAprovados)} unidade="projetos" tom="verde" icone="check"
-          ajuda="Projetos com pelo menos um crédito aprovado pelo auditor." />
-        <Indicador titulo="Transações" valor={inteiro.format(d.transacoes.quantidade)} unidade="vendas" secundario={`Volume: ${moeda(d.transacoes.volumeFinanceiro)}`} tom="violeta" icone="setas" />
+        <Indicador titulo="Total de projetos" valor={inteiro(d.projetos.total)} unidade="projetos" icone="folha" />
+        <Indicador titulo="Aguardando validação" valor={inteiro(d.projetos.aguardando_validacao)} unidade="projetos" tom="ambar" icone="relogio"
+          ajuda="Projetos Em análise ou Aguardando certificação." />
+        <Indicador titulo="Aprovados" valor={inteiro(d.projetos.aprovados)} unidade="projetos" tom="verde" icone="check" ajuda="Projetos aprovados pela certificadora." />
+        <Indicador titulo="Transações" valor={inteiro(d.transacoes.total)} unidade="transações" icone="setas" tom="violeta"
+          secundario={`${d.transacoes.por_status.CONCLUIDA ?? 0} concluídas · ${d.transacoes.por_status.PENDENTE ?? 0} pendentes · ${moeda(d.transacoes.valor_total)}`} />
       </div>
 
-      <Secao titulo="Créditos de carbono e tCO₂e" descricao="Quantidade de créditos (lotes) e, abaixo, a soma das toneladas de CO₂e correspondentes." />
+      <Secao titulo="Créditos de carbono e tCO₂e" descricao="Quantidade de lotes de crédito e, abaixo, a soma das toneladas de CO₂e correspondentes." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Indicador titulo="Créditos gerados" valor={inteiro.format(d.creditos.gerados.creditos)} unidade="créditos" secundario={`${toneladas(d.creditos.gerados.toneladas)} registradas · ${d.creditos.pendentes.creditos} pendentes`} icone="moeda" tom="slate" />
-        <Indicador titulo="Créditos disponíveis" valor={inteiro.format(d.creditos.disponiveis.creditos)} unidade="créditos" secundario={`${toneladas(d.creditos.disponiveis.toneladas)} à venda no marketplace`} icone="loja" tom="teal" />
-        <Indicador titulo="Créditos comercializados" valor={inteiro.format(d.creditos.comercializados.creditos)} unidade="créditos" secundario={`${toneladas(d.creditos.comercializados.toneladas)} vendidas`} icone="setas" tom="azul" />
-        <Indicador titulo="CO₂ evitado" valor={numero(d.toneladasEvitadas)} unidade="tCO₂e" secundario={`em ${d.creditos.aprovados.creditos} créditos aprovados`} icone="globo" tom="verde"
-          ajuda="Soma das toneladas declaradas nos créditos validados ou vendidos, sem fatores de conversão (critério provisório)." />
+        <Indicador titulo="Créditos gerados" valor={inteiro(d.creditos.emitidos.creditos)} unidade="lotes" secundario={`${toneladas(d.creditos.emitidos.tco2e)} emitidas`} icone="moeda" tom="slate" />
+        <Indicador titulo="Créditos disponíveis" valor={inteiro(d.creditos.ofertados.creditos)} unidade="lotes anunciados" secundario={`${toneladas(d.creditos.ofertados.tco2e)} à venda no marketplace`} icone="loja" tom="teal" />
+        <Indicador titulo="Créditos comercializados" valor={inteiro(d.creditos.comercializados.creditos)} unidade="lotes" secundario={`${toneladas(d.creditos.comercializados.tco2e)} em compras concluídas`} icone="setas" tom="azul" />
+        <Indicador titulo="CO₂ evitado" valor={numero(d.co2_evitado_tco2e)} unidade="tCO₂e" icone="globo" tom="verde"
+          ajuda="Soma das tCO₂e dos créditos emitidos e não cancelados, sem fatores de conversão (docs/criterios-co2.md)." />
       </div>
 
-      <Secao titulo="Evolução" descricao="Séries mensais pela data de registro (UTC)." />
+      <Secao titulo="Evolução" descricao="Séries mensais pela data de emissão do crédito e pela data da transação concluída." />
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Geração de créditos por mês" subtitle="Barras: quantidade de créditos · linha: tCO₂e registradas">
-          {evolucao.length === 0 ? <Vazio icone="moeda">Nenhum crédito registrado.</Vazio> : (
+        <Card title="Emissão de créditos por mês" subtitle="Barras: lotes emitidos · linha: tCO₂e emitidas">
+          {emissoes.length === 0 ? <Vazio icone="moeda">Nenhum crédito emitido.</Vazio> : (
             <ResponsiveContainer width="100%" height={260}>
-              <ComposedChart data={evolucao}>
+              <ComposedChart data={emissoes}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="rotulo" fontSize={12} />
                 <YAxis yAxisId="c" fontSize={12} allowDecimals={false} />
                 <YAxis yAxisId="t" orientation="right" fontSize={12} />
-                <Tooltip formatter={(v: number, n: string) => (n === 'Créditos gerados' ? `${inteiro.format(v)} créditos` : toneladas(v))} />
+                <Tooltip formatter={(v, nome) => (nome === 'Lotes emitidos' ? `${inteiro(Number(v))} lotes` : toneladas(Number(v)))} />
                 <Legend />
-                <Bar yAxisId="c" dataKey="creditosGerados" name="Créditos gerados" fill="#a7f3d0" radius={[6, 6, 0, 0]} />
-                <Line yAxisId="t" type="monotone" dataKey="toneladasGeradas" name="tCO₂e registradas" stroke="#059669" strokeWidth={2} />
+                <Bar yAxisId="c" dataKey="creditos" name="Lotes emitidos" fill="#a7f3d0" radius={[6, 6, 0, 0]} />
+                <Line yAxisId="t" type="monotone" dataKey="tco2e" name="tCO₂e emitidas" stroke="#059669" strokeWidth={2} />
               </ComposedChart>
             </ResponsiveContainer>
           )}
         </Card>
-        <Card title="Transações por mês" subtitle="Barras: quantidade de transações · linha: tCO₂e comercializadas">
-          {evolucao.every((m) => m.transacoes === 0) ? <Vazio icone="setas">Nenhuma transação registrada.</Vazio> : (
+        <Card title="Transações concluídas por mês" subtitle="Barras: transações · linha: tCO₂e comercializadas">
+          {transacoes.length === 0 ? <Vazio icone="setas">Nenhuma transação concluída.</Vazio> : (
             <ResponsiveContainer width="100%" height={260}>
-              <ComposedChart data={evolucao}>
+              <ComposedChart data={transacoes}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="rotulo" fontSize={12} />
                 <YAxis yAxisId="q" fontSize={12} allowDecimals={false} />
                 <YAxis yAxisId="t" orientation="right" fontSize={12} />
-                <Tooltip formatter={(v: number, n: string) => (n === 'Transações' ? `${inteiro.format(v)} transações` : toneladas(v))} />
+                <Tooltip formatter={(v, nome) => (nome === 'Transações' ? `${inteiro(Number(v))} transações` : toneladas(Number(v)))} />
                 <Legend />
                 <Bar yAxisId="q" dataKey="transacoes" name="Transações" fill="#bae6fd" radius={[6, 6, 0, 0]} />
-                <Line yAxisId="t" type="monotone" dataKey="toneladasComercializadas" name="tCO₂e comercializadas" stroke="#0284c7" strokeWidth={2} />
+                <Line yAxisId="t" type="monotone" dataKey="tco2e" name="tCO₂e comercializadas" stroke="#0284c7" strokeWidth={2} />
               </ComposedChart>
             </ResponsiveContainer>
           )}
         </Card>
       </div>
 
-      <Secao titulo="Distribuição" descricao="Use o seletor para alternar entre quantidade de créditos e toneladas de CO₂e: as proporções podem ser bem diferentes." />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <Secao titulo="Distribuição" descricao="Use o seletor para alternar entre quantidade de lotes e toneladas de CO₂e: as proporções podem ser bem diferentes." />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card title="Projetos por status">
+          {projetos.length === 0 ? <Vazio icone="folha">Nenhum projeto.</Vazio> : (
+            <ResponsiveContainer width="100%" height={260}>
+              <PieChart>
+                <Pie data={projetos} dataKey="valor" nameKey="nome" innerRadius={55} outerRadius={90} paddingAngle={2}>
+                  {projetos.map((s) => <Cell key={s.nome} fill={s.cor} />)}
+                </Pie>
+                <Tooltip formatter={(v) => `${inteiro(Number(v))} projetos`} />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
+        </Card>
         <Card title="Créditos por status" actions={<AlternarUnidade valor={unidadeStatus} onTrocar={setUnidadeStatus} />}>
-          {status.length === 0 ? <Vazio icone="moeda">Nenhum crédito gerado.</Vazio> : (
+          {status.length === 0 ? <Vazio icone="moeda">Nenhum crédito emitido.</Vazio> : (
             <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie data={status} dataKey="valor" nameKey="nome" innerRadius={55} outerRadius={90} paddingAngle={2}>
@@ -133,15 +150,15 @@ export default function Dashboard() {
             </ResponsiveContainer>
           )}
         </Card>
-        <Card title="Créditos aprovados por tipo de projeto" actions={<AlternarUnidade valor={unidadeTipo} onTrocar={setUnidadeTipo} />}>
-          {tipos.length === 0 ? <Vazio>Sem créditos aprovados.</Vazio> : (
+        <Card title="Créditos por tipo de projeto" actions={<AlternarUnidade valor={unidadeTipo} onTrocar={setUnidadeTipo} />}>
+          {tipos.length === 0 ? <Vazio>Sem créditos emitidos.</Vazio> : (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={tipos}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="nome" fontSize={11} />
                 <YAxis fontSize={12} allowDecimals={unidadeTipo === 'toneladas'} />
                 <Tooltip formatter={formatar(unidadeTipo)} />
-                <Bar dataKey="valor" name={unidadeTipo === 'creditos' ? 'Créditos' : 'tCO₂e'} radius={[6, 6, 0, 0]}>
+                <Bar dataKey="valor" name={unidadeTipo === 'creditos' ? 'Lotes' : 'tCO₂e'} radius={[6, 6, 0, 0]}>
                   {tipos.map((_, i) => <Cell key={i} fill={CORES[i % CORES.length]} />)}
                 </Bar>
               </BarChart>
@@ -150,72 +167,40 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <Secao titulo="Comparação" descricao="Comparações em tCO₂e entre as etapas do ciclo dos créditos e entre projetos." />
+      <Secao titulo="Comparação" descricao="Comparações em tCO₂e entre etapas do ciclo dos créditos e entre projetos." />
       <div className="grid gap-6 lg:grid-cols-5">
-        <Card title="Do registro à comercialização" subtitle="tCO₂e por etapa (créditos rejeitados excluídos)" className="lg:col-span-2">
+        <Card title="Da emissão à comercialização" subtitle="tCO₂e por etapa" className="lg:col-span-2">
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={funil} layout="vertical" margin={{ left: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
               <XAxis type="number" fontSize={12} />
-              <YAxis type="category" dataKey="etapa" fontSize={11} width={120} />
-              <Tooltip formatter={(v: number) => toneladas(v)} />
+              <YAxis type="category" dataKey="etapa" fontSize={11} width={110} />
+              <Tooltip formatter={(v) => toneladas(Number(v))} />
               <Bar dataKey="toneladas" name="tCO₂e" radius={[0, 6, 6, 0]}>
                 {funil.map((f) => <Cell key={f.etapa} fill={f.cor} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </Card>
-        <Card title="Projetos com mais CO₂ evitado" subtitle="tCO₂e validadas × comercializadas (até 8 projetos)" className="lg:col-span-3">
-          {d.porProjeto.length === 0 ? <Vazio>Sem créditos aprovados.</Vazio> : (
+        <Card title="Projetos com mais tCO₂e emitidas" subtitle="Emitidas × comercializadas (até 8 projetos)" className="lg:col-span-3">
+          {d.top_projetos.length === 0 ? <Vazio>Sem créditos emitidos.</Vazio> : (
             <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={d.porProjeto.map((p) => ({ ...p, nome: p.projeto.replace('[FICTÍCIO] ', '') }))}>
+              <BarChart data={d.top_projetos.map((p) => ({ nome: p.nome.replace('[FICTÍCIO] ', ''), emitido: n(p.emitido_tco2e), comercializado: n(p.comercializado_tco2e) }))}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="nome" fontSize={10} interval={0} angle={-15} textAnchor="end" height={60} />
                 <YAxis fontSize={12} />
-                <Tooltip formatter={(v: number) => toneladas(v)} />
+                <Tooltip formatter={(v) => toneladas(Number(v))} />
                 <Legend />
-                <Bar dataKey="toneladasEvitadas" name="Evitadas (validadas)" fill="#10b981" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="toneladasComercializadas" name="Comercializadas" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="emitido" name="Emitidas" fill="#10b981" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="comercializado" name="Comercializadas" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
         </Card>
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-3">
-        <Card title="Últimas transações" className="lg:col-span-2" actions={<Link to="/transacoes" className="text-sm font-medium text-brand-700 hover:underline">Ver todas</Link>}>
-          {d.ultimasTransacoes.length === 0 ? <Vazio icone="setas">Nenhuma transação.</Vazio> : (
-            <Tabela colunas={['Data', 'Crédito', 'Comprador', 'tCO₂e', 'Valor']}>
-              {d.ultimasTransacoes.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50">
-                  <td className="td pl-5 whitespace-nowrap">{dataHora(t.criado_em)}</td>
-                  <td className="td"><Link to={`/creditos/${t.credito.id}`} className="font-mono text-xs text-brand-700 hover:underline">{t.credito.codigo_serial}</Link></td>
-                  <td className="td">{t.comprador.nome}</td>
-                  <td className="td whitespace-nowrap">{toneladas(t.toneladas_co2)}</td>
-                  <td className="td pr-5 font-semibold">{moeda(t.valor_total)}</td>
-                </tr>
-              ))}
-            </Tabela>
-          )}
-        </Card>
-        <Card title="Integridade" subtitle="Última auditoria de HASH">
-          {d.ultimaAuditoria ? (
-            <div className="space-y-3 text-sm">
-              <div className={`flex items-center gap-3 rounded-xl p-4 ${d.ultimaAuditoria.integro ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-                <Icone nome={d.ultimaAuditoria.integro ? 'escudo' : 'alerta'} className="h-8 w-8" />
-                <div>
-                  <p className="font-semibold">{d.ultimaAuditoria.integro ? 'Base íntegra' : 'Divergências encontradas'}</p>
-                  <p className="text-xs">{d.ultimaAuditoria.registros_integros}/{d.ultimaAuditoria.total_registros} registros íntegros</p>
-                </div>
-              </div>
-              <p className="text-xs text-slate-500">{dataHora(d.ultimaAuditoria.criado_em)} · {d.ultimaAuditoria.executor.nome}</p>
-            </div>
-          ) : <Vazio icone="escudo">Nenhuma auditoria executada.</Vazio>}
-        </Card>
-      </div>
-
       <p className="mt-6 text-xs text-slate-400">
-        Premissas de cálculo: <code>docs/criterios-co2.md</code> (seção “Indicadores do dashboard”). Atualizado em {dataHora(d.geradoEm)}.
+        Premissas de cálculo: <code>docs/criterios-co2.md</code> (seção “Indicadores do dashboard”). Totais calculados pela API (GET /api/dashboard).
         {MODO_DEMONSTRACAO && ' Valores calculados sobre dados fictícios de demonstração.'}
       </p>
     </>

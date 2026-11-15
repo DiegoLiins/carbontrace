@@ -1,44 +1,51 @@
 # API REST
 
 Base: `/api`. Documentação interativa (OpenAPI/Swagger): `/api/docs`. Autenticação: `Authorization: Bearer <token>`.
+Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql` + `02_ajustes_aplicacao.sql`). Perfis: `ADMINISTRADOR`, `VENDEDOR`, `COMPRADOR`, `AUDITOR`, `CERTIFICADORA`. A autorização é sempre verificada no backend.
 
 | Método | Rota | Perfis | Descrição |
 |---|---|---|---|
-| POST | `/auth/registrar` | público | Autocadastro (Vendedor ou Comprador) |
-| POST | `/auth/login` | público | Retorna JWT e dados do usuário (limite de tentativas) |
+| POST | `/auth/registrar` | público | Autocadastro de Vendedor/Comprador com empresa (criada `PENDENTE`) |
+| POST | `/auth/login` | público | JWT + usuário (limite de tentativas) |
 | GET | `/auth/me` | autenticado | Usuário atual |
-| GET/POST | `/usuarios` | Admin | Listar / criar usuário de qualquer perfil |
-| PATCH | `/usuarios/{id}` | Admin | Alterar nome, perfil, ativar/desativar |
-| GET | `/projetos?meus&tipo&status&busca` | autenticado | Listar projetos |
-| GET | `/projetos/{id}` | autenticado | Detalhar |
-| POST | `/projetos` | Vendedor, Admin | Criar |
-| PATCH | `/projetos/{id}` | dono, Admin | Atualizar |
-| DELETE | `/projetos/{id}` | dono, Admin | Inativar (exclusão lógica) |
-| GET | `/creditos?status&projeto_id&a_venda&meus` | autenticado | Listar créditos |
-| GET | `/creditos/{id}` · `/creditos/{id}/validacao` | autenticado | Detalhe / validação |
-| POST | `/creditos` | Vendedor (dono do projeto), Admin | Registrar geração |
-| POST | `/creditos/{id}/validar` | Auditor | Aprovar/rejeitar (`{"resultado": "APROVADO", "parecer": "..."}`) |
-| POST | `/creditos/{id}/oferta` | proprietário | Ofertar (`{"preco_tonelada": "50.00"}`) |
-| DELETE | `/creditos/{id}/oferta` | proprietário | Retirar oferta |
-| POST | `/transacoes` | Comprador | Comprar (`{"credito_id": 1, "preco_tonelada": "50.00"}`; com `preco_tonelada` informado, preço divergente da oferta atual retorna 409) |
-| GET | `/transacoes` · `/transacoes/{id}` | autenticado (escopo por perfil) | Listar / detalhar |
-| POST | `/auditoria/hash` | Auditor, Admin | Executar auditoria completa |
-| GET | `/auditoria/hash` · `/auditoria/hash/{id}` | Auditor, Admin | Histórico |
-| GET | `/auditoria/cadeia` | Auditor, Admin | Últimos elos da cadeia |
-| GET | `/auditoria/verificar/{CREDITO\|VALIDACAO\|TRANSACAO}/{id}` | autenticado | Verificar um registro |
-| GET | `/relatorios/co2?ano_inicio&ano_fim&projeto_id&tipo&meus` | autenticado | Relatório de CO₂ evitado |
-| GET | `/relatorios/co2.csv` | autenticado | Exportação CSV (`;`, UTF-8 com BOM) |
-| GET | `/dashboard` | autenticado | Indicadores consolidados |
+| GET/POST, PATCH `/{id}` | `/usuarios` | Administrador | Usuários de qualquer perfil, com vínculo a empresa ou certificadora |
+| GET/POST, PATCH `/{id}` | `/empresas` | Administrador | Empresas; `PATCH` ativa/desativa |
+| GET | `/empresas/ativas` | autenticado | Empresas ativas (destino de transferências) |
+| GET/POST, PATCH `/{id}` | `/certificadoras`, `/metodologias` | leitura: autenticado; escrita: Administrador | Cadastros de apoio |
+| GET | `/projetos?meus&status&busca` | autenticado | Listar projetos |
+| GET/POST, PATCH `/{id}` | `/projetos` | escrita: Vendedor da empresa dona | Projeto, certificadora designada e metodologias (N:N) |
+| POST | `/projetos/{id}/enviar` | Vendedor dono | `EM_ANALISE`/`REJEITADO` → `AGUARDANDO_CERTIFICACAO` |
+| POST | `/projetos/{id}/certificacao` | Certificadora designada | Aprova (emite crédito inicial opcional) ou rejeita |
+| POST | `/projetos/{id}/situacao` | Administrador | Suspender / reativar |
+| GET/POST | `/projetos/{id}/monitoramentos` | escrita: Vendedor dono, projeto aprovado | Monitoramentos |
+| POST | `/monitoramentos/{id}/registros` · `/concluir` | Vendedor dono | Registros de emissão/redução/remoção; conclusão |
+| GET | `/monitoramentos/para-certificar` | Certificadora | Monitoramentos concluídos dos seus projetos |
+| POST | `/monitoramentos/{id}/decisao` | Certificadora designada | Aprova (emite crédito se saldo líquido > 0) ou reprova |
+| GET/POST | `/projetos/{id}/evidencias` | escrita: Vendedor dono | Evidências |
+| GET | `/creditos?id_projeto&status` · `/creditos/{id}` · `/creditos/{id}/carteiras` | autenticado | Créditos (lotes) e saldos |
+| GET | `/carteira` | Vendedor/Comprador | Saldo da empresa por crédito |
+| GET | `/ofertas?id_credito` · `/ofertas/minhas` | autenticado | Anúncios ativos |
+| POST | `/ofertas` · `/ofertas/{id}/cancelar` | Vendedor | Anunciar (preço por tCO₂e, limitado ao saldo fora de outros anúncios) / retirar |
+| POST | `/transacoes/compras` | Comprador/Vendedor de empresa ativa | Pedido `PENDENTE` (`preco_esperado` divergente → 409) |
+| POST | `/transacoes/transferencias` | Vendedor/Comprador | Transferência `PENDENTE` |
+| POST | `/transacoes/{id}/cancelar` | solicitante | Cancelar enquanto pendente |
+| POST | `/transacoes/{id}/auditoria` | Auditor | Aprovar (conclui, move saldo, grava ledger) ou reprovar (cancela) |
+| GET | `/transacoes?status` · `/transacoes/{id}` | autenticado (escopo por perfil) | Listar / detalhar |
+| GET | `/ledger` · `/ledger/transacoes/{id}` | Auditor, Administrador | Elos SHA-256 / verificação de uma transação |
+| POST | `/ledger/verificar` | Auditor, Administrador | Verifica a cadeia inteira |
+| GET | `/logs` | Auditor, Administrador | `log_auditoria` |
+| GET | `/dashboard` · `/relatorios/co2` · `/relatorios/co2.csv` | autenticado | Indicadores e relatório de CO₂ |
 | GET | `/health` | público | Saúde da API e do banco |
 
 ## Códigos de erro
 
 | Código | Situação |
 |---|---|
-| 400 | Regra de negócio (ex.: projeto inativo, comprar o próprio crédito) |
+| 400 | Regra de negócio (saldo insuficiente, empresa pendente, comprar o próprio anúncio…) |
 | 401 | Token ausente, inválido, expirado ou usuário desativado |
-| 403 | Perfil sem permissão ou recurso de outro usuário |
+| 403 | Perfil sem permissão ou recurso de outra empresa/certificadora |
 | 404 | Recurso inexistente |
-| 409 | Conflito: venda duplicada, crédito já validado, bloqueio de trigger de imutabilidade |
-| 422 | Dados de entrada inválidos |
+| 409 | Conflito: transação já auditada, preço alterado, ledger ocupado, bloqueio de trigger de imutabilidade |
+| 422 | Dados de entrada inválidos (`codigo: DADOS_INVALIDOS`) |
 | 429 | Excesso de tentativas de login |
+| 503 | Banco indisponível |

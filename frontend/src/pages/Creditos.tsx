@@ -1,55 +1,52 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, Card, Carregando, Icone, PageHeader, Tabela, Vazio } from '../components/ui'
-import { GerarCreditoModal } from '../components/creditos/ModaisCredito'
-import { StatusCredito } from '../components/creditos/StatusCredito'
+import { Alert, Card, Carregando, PageHeader, StatusBadge, Tabela, Vazio } from '../components/ui'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
-import { creditosService, type FiltrosCredito } from '../services/creditos'
-import { moeda, STATUS_CREDITO, toneladas } from '../utils/format'
+import { creditosService } from '../services'
+import { data, status, toneladas } from '../utils/format'
 
 export default function Creditos() {
-  const { tem } = useAuth()
-  const participante = tem('VENDEDOR', 'COMPRADOR')
-  const [f, setF] = useState<FiltrosCredito>({ status: '', meus: participante })
-  const { dados, erro, carregando, recarregar } = useApi(JSON.stringify(f), () => creditosService.listar(f))
-  const [gerando, setGerando] = useState(false)
-  const [msg, setMsg] = useState<string | null>(null)
-
+  const { usuario } = useAuth()
+  const comEmpresa = !!usuario?.id_empresa
+  const carteira = useApi(comEmpresa ? 'carteira' : null, creditosService.carteira)
+  const creditos = useApi('creditos', () => creditosService.listar())
   return (
     <>
-      <PageHeader titulo={participante && f.meus ? 'Meus créditos' : 'Créditos de carbono'}
-        subtitulo="Cada crédito representa um lote de toneladas de CO₂ equivalente (tCO₂e) evitadas por um projeto, em um ano de referência."
-        acoes={tem('VENDEDOR', 'ADMIN') && <Button onClick={() => setGerando(true)}><Icone nome="mais" className="h-4 w-4" />Registrar geração</Button>} />
-      {msg && <div className="mb-4"><Alert tipo="sucesso">{msg}</Alert></div>}
-      <Card>
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <select className="input w-full sm:w-52" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as FiltrosCredito['status'] })} aria-label="Status">
-            <option value="">Todos os status</option>
-            {Object.entries(STATUS_CREDITO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            <input type="checkbox" checked={!!f.meus} onChange={(e) => setF({ ...f, meus: e.target.checked })} /> Somente os que possuo
-          </label>
-        </div>
-        {erro && <Alert>{erro}</Alert>}
-        {carregando && !dados ? <Carregando /> : dados?.length === 0 ? <Vazio icone="moeda">Nenhum crédito encontrado.</Vazio> : (
-          <Tabela colunas={['Serial', 'Projeto de origem', 'Ano', 'Quantidade', 'Status', 'Proprietário', 'Preço/t']}>
-            {dados?.map((c) => (
-              <tr key={c.id} className="hover:bg-slate-50">
-                <td className="td pl-5"><Link to={`/creditos/${c.id}`} className="font-mono text-xs text-brand-700 hover:underline">{c.codigo_serial}</Link></td>
-                <td className="td"><Link to={`/projetos/${c.projeto.id}`} className="hover:text-brand-700">{c.projeto.nome}</Link></td>
-                <td className="td">{c.ano_referencia}</td>
-                <td className="td whitespace-nowrap">{toneladas(c.toneladas_co2)}</td>
-                <td className="td"><StatusCredito credito={c} /></td>
-                <td className="td">{c.proprietario.nome}</td>
-                <td className="td pr-5">{c.preco_tonelada ? moeda(c.preco_tonelada) : '—'}</td>
+      <PageHeader titulo="Créditos e carteira" subtitulo="Cada crédito é um lote emitido para um projeto, medido em tCO₂e. A carteira mostra o saldo da sua empresa em cada lote." />
+      {comEmpresa && (
+        <Card title="Carteira da empresa" subtitle={usuario?.empresa?.razao_social} className="mb-6">
+          {carteira.erro && <Alert>{carteira.erro}</Alert>}
+          {carteira.carregando ? <Carregando /> : !carteira.dados?.length ? <Vazio>Sua empresa ainda não tem saldo.</Vazio> : (
+            <Tabela colunas={['Crédito', 'Projeto', 'Saldo disponível', 'Atualizado em']}>
+              {carteira.dados.map((c) => (
+                <tr key={c.id_carteira_credito}>
+                  <td className="td pl-5"><Link className="font-mono text-xs text-brand-700 hover:underline" to={`/creditos/${c.credito.id_credito}`}>{c.credito.codigo_rastreabilidade}</Link></td>
+                  <td className="td">{c.credito.projeto.nome}</td>
+                  <td className="td font-semibold">{toneladas(c.quantidade_disponivel)}</td>
+                  <td className="td pr-5">{data(c.atualizado_em)}</td>
+                </tr>
+              ))}
+            </Tabela>
+          )}
+        </Card>
+      )}
+      <Card title="Créditos emitidos">
+        {creditos.erro && <Alert>{creditos.erro}</Alert>}
+        {creditos.carregando ? <Carregando /> : !creditos.dados?.length ? <Vazio>Nenhum crédito emitido.</Vazio> : (
+          <Tabela colunas={['Código', 'Projeto', 'Origem', 'Quantidade emitida', 'Emissão', 'Status']}>
+            {creditos.dados.map((c) => (
+              <tr key={c.id_credito}>
+                <td className="td pl-5"><Link className="font-mono text-xs text-brand-700 hover:underline" to={`/creditos/${c.id_credito}`}>{c.codigo_rastreabilidade}</Link></td>
+                <td className="td">{c.projeto.nome}</td>
+                <td className="td">{status(c.origem_emissao)}</td>
+                <td className="td">{toneladas(c.quantidade_tco2e)}</td>
+                <td className="td">{data(c.data_emissao)}</td>
+                <td className="td pr-5"><StatusBadge valor={c.status} /></td>
               </tr>
             ))}
           </Tabela>
         )}
       </Card>
-      {gerando && <GerarCreditoModal onFechar={() => setGerando(false)} onOk={(m) => { setGerando(false); setMsg(m); recarregar() }} />}
     </>
   )
 }

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Alert, Badge, Button, Field } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import AuthLayout from '../layouts/AuthLayout'
@@ -8,6 +8,7 @@ import { CONTAS_DEMONSTRACAO, MODO_DEMONSTRACAO } from '../utils/ambiente'
 export default function Login() {
   const { usuario, login } = useAuth()
   const navigate = useNavigate()
+  const mensagem = (useLocation().state as { mensagem?: string } | null)?.mensagem
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<string | null>(null)
@@ -32,6 +33,7 @@ export default function Login() {
   return (
     <AuthLayout titulo="Entrar na plataforma" subtitulo="Acesse com o e-mail e a senha cadastrados.">
       <form onSubmit={enviar} className="space-y-4">
+        {mensagem && <Alert tipo="sucesso">{mensagem}</Alert>}
         {erro && <Alert>{erro}</Alert>}
         <Field label="E-mail">
           <input className="input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
