@@ -78,6 +78,14 @@ def listar_ofertas(db: Session, ativas: bool = True, id_empresa: int | None = No
     return list(db.execute(consulta).unique().scalars().all())
 
 
+def ofertas_ativas(db: Session, id_empresa: int, id_credito: int) -> list[Oferta]:
+    """Leitura bloqueante: enxerga ofertas confirmadas após o início do snapshot (REPEATABLE READ)."""
+    return list(db.execute(select(Oferta).where(
+        Oferta.id_empresa == id_empresa, Oferta.id_credito == id_credito, Oferta.status == StatusOferta.ATIVA.value
+    ).order_by(Oferta.id_oferta.desc()).with_for_update(of=Oferta)
+        .execution_options(populate_existing=True)).unique().scalars())
+
+
 def quantidade_em_ofertas(db: Session, id_empresa: int, id_credito: int, exceto: int | None = None) -> Decimal:
     consulta = select(func.coalesce(func.sum(Oferta.quantidade_restante), 0)).where(
         Oferta.id_empresa == id_empresa, Oferta.id_credito == id_credito, Oferta.status == StatusOferta.ATIVA.value)
@@ -96,7 +104,8 @@ def criar_oferta(db: Session, dados, usuario: Usuario) -> Oferta:
     ).with_for_update(of=CarteiraCredito).execution_options(populate_existing=True)).unique().scalar_one_or_none()
     if cart is None:
         raise AcessoNegado("A empresa não possui este crédito em carteira")
-    if quantidade_em_ofertas(db, empresa.id_empresa, dados.id_credito) + dados.quantidade > cart.quantidade_disponivel:
+    anunciado = sum((o.quantidade_restante for o in ofertas_ativas(db, empresa.id_empresa, dados.id_credito)), Decimal("0"))
+    if anunciado + dados.quantidade > cart.quantidade_disponivel:
         raise RegraViolada("Quantidade maior que o saldo disponível fora de outros anúncios", "SALDO_INSUFICIENTE")
     oferta = Oferta(id_empresa=empresa.id_empresa, id_credito=dados.id_credito, id_usuario=usuario.id_usuario,
                     quantidade_ofertada=dados.quantidade, quantidade_restante=dados.quantidade,
