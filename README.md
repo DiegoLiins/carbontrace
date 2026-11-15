@@ -62,6 +62,8 @@ docker compose up -d --build
 docker compose exec backend python -m app.seed    # (opcional) dados FICTÍCIOS de demonstração
 ```
 
+> **Volume antigo:** o MySQL só executa os scripts de `database/oficial/` quando o volume `mysql_data` está vazio. Quem já rodou o protótipo com o schema provisório precisa recriar o banco local (apaga os dados locais): `docker compose down -v && docker compose up -d --build`.
+
 - Aplicação: http://localhost:8080
 - API / Swagger: http://localhost:8000/api/docs · Health: http://localhost:8000/health
 - Administrador inicial em `development`: `admin@carbontrace.com` / `Admin@12345` (defina `ADMIN_SENHA` no `.env`)
@@ -70,7 +72,7 @@ docker compose exec backend python -m app.seed    # (opcional) dados FICTÍCIOS 
 ## Executando em modo desenvolvimento
 
 ```bash
-docker compose up -d mysql                        # MySQL local com o schema provisório
+docker compose up -d mysql                        # MySQL local com o schema oficial (01 + 02)
 
 # Backend
 cd backend
