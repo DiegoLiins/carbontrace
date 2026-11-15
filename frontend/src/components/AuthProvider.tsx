@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { setUnauthorizedHandler, tokenStore } from '../services/api'
+import { ApiError, setUnauthorizedHandler, tokenStore } from '../services/api'
 import { authService } from '../services'
 import type { Perfil, Usuario } from '../types'
 import { AuthContext } from '../hooks/useAuth'
@@ -13,10 +13,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUsuario(null)
   }, [])
 
-  const logout = useCallback(() => {
-    // O token é lido de forma síncrona pela requisição, antes de ser apagado do navegador.
-    if (tokenStore.get()) authService.logout().catch(() => undefined)
-    encerrarLocal()
+  const logout = useCallback(async () => {
+    try {
+      if (tokenStore.get()) await authService.logout()
+    } catch (e) {
+      // 401: o servidor já não aceita o token. Outras falhas: a revogação não foi registrada.
+      if (!(e instanceof ApiError && e.status === 401)) {
+        window.alert(
+          'Não foi possível encerrar a sessão no servidor. Ela foi encerrada neste navegador, ' +
+            'mas sessões em outros aparelhos continuam válidas até expirar. Entre e saia novamente para revogá-las.',
+        )
+      }
+    } finally {
+      encerrarLocal()
+    }
   }, [encerrarLocal])
 
   useEffect(() => {
