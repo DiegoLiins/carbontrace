@@ -1,5 +1,5 @@
 import uuid
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -35,7 +35,7 @@ def comprar(db: Session, credito_id: int, preco_confirmado: Decimal | None, comp
     if credito.proprietario_id == comprador.id:
         raise RegraViolada("Não é possível comprar o próprio crédito")
 
-    valor_total = (Decimal(credito.toneladas_co2) * Decimal(credito.preco_tonelada)).quantize(Decimal("0.01"))
+    valor_total = (Decimal(credito.toneladas_co2) * Decimal(credito.preco_tonelada)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     transacao = Transacao(
         codigo=f"TX-{uuid.uuid4().hex.upper()}",
         credito_id=credito.id,
