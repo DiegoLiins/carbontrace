@@ -57,6 +57,9 @@ class Settings(BaseSettings):
                 raise ValueError("Defina DATABASE_PASSWORD fora do ambiente de desenvolvimento")
             if self.admin_senha == ADMIN_SENHA_PADRAO:
                 raise ValueError("Defina ADMIN_SENHA fora do ambiente de desenvolvimento")
+            from app.schemas.base import validar_forca_senha
+
+            validar_forca_senha(self.admin_senha)
         return self
 
     @property
