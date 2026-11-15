@@ -11,6 +11,7 @@ from app.models import (
     CarteiraCredito, Certificadora, Credito, Evidencia, Metodologia, Monitoramento, OrigemCredito, Perfil, Projeto,
     ProjetoMetodologia, RegistroEmissao, StatusMonitoramento, StatusProjeto, Usuario, agora_utc, hoje_utc,
 )
+from app.models.comum import StatusCertificadora
 from app.repositories.comum import obter
 from app.services.logs import registrar_log
 from app.services.usuarios import exigir_empresa_ativa
@@ -35,6 +36,8 @@ def garantir_certificadora(projeto: Projeto, usuario: Usuario) -> None:
     if not _eh(usuario, Perfil.CERTIFICADORA) or usuario.id_certificadora is None \
             or usuario.id_certificadora != projeto.id_certificadora:
         raise AcessoNegado("Somente a certificadora designada para o projeto pode avaliá-lo")
+    if projeto.certificadora is None or projeto.certificadora.status != StatusCertificadora.ATIVA.value:
+        raise AcessoNegado("Certificadora inativa não pode avaliar projetos ou monitoramentos")
 
 
 def obter_projeto(db: Session, id_projeto: int, bloquear: bool = False) -> Projeto:
