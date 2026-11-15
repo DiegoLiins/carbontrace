@@ -1,11 +1,13 @@
 """Verificação da conexão com o MySQL: estrutura esperada pela aplicação e privilégios do usuário conectado."""
 
 import re
+import time
 
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.database import Base, estado_pool, verificar_conexao
+from app.core.database import Base, estado_pool
 
 TRIGGERS_ESPERADOS = sorted(
     f"trg_{tabela}_bloqueia_{op}"
@@ -13,13 +15,14 @@ TRIGGERS_ESPERADOS = sorted(
     for op in ("delete", "update")
 )
 PRIVILEGIOS_NECESSARIOS = {"SELECT", "INSERT", "UPDATE"}
-# Única exclusão feita pela aplicação: desvincular uma metodologia de um projeto em edição.
+# Única exclusão feita pela aplicação (desvincular metodologia ao editar projeto): exigida e permitida só nesta tabela.
 EXCECOES_PERMITIDAS = {("DELETE", "projeto_metodologia")}
 _GRANT = re.compile(r"^GRANT (?P<privs>.+?) ON (?P<alvo>\S+) TO ", re.IGNORECASE)
 
 
 def analisar_privilegios(grants: list[str], banco: str) -> dict:
     no_banco: set[str] = set()
+    por_tabela: set[tuple[str, str]] = set()
     pode_ver_triggers = False
     alertas: list[str] = []
     for g in grants:
@@ -44,17 +47,26 @@ def analisar_privilegios(grants: list[str], banco: str) -> dict:
             no_banco |= privs
             extras = privs - PRIVILEGIOS_NECESSARIOS
         else:
+            por_tabela |= {(p, tabela) for p in privs}
             extras = {p for p in privs - PRIVILEGIOS_NECESSARIOS if (p, tabela) not in EXCECOES_PERMITIDAS}
         if extras:
             alertas.append(f"Privilégios além do necessário em {alvo}: {', '.join(sorted(extras))}")
-    faltando = sorted(PRIVILEGIOS_NECESSARIOS - no_banco) if "ALL PRIVILEGES" not in no_banco else []
+    if "ALL PRIVILEGES" in no_banco:
+        faltando = []
+    else:
+        faltando = sorted(PRIVILEGIOS_NECESSARIOS - no_banco)
+        faltando += sorted(f"{p} em {t}" for p, t in EXCECOES_PERMITIDAS if p not in no_banco and (p, t) not in por_tabela)
     return {"privilegios_faltando": faltando, "alertas": alertas, "_pode_ver_triggers": pode_ver_triggers}
 
 
 def diagnostico(db: Session) -> dict:
-    conectado, latencia = verificar_conexao()
-    if not conectado:
+    # Usa a conexão da própria sessão para não disputar o pool com a requisição.
+    inicio = time.perf_counter()
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
         return {"conectado": False, "status": "indisponivel"}
+    latencia = round((time.perf_counter() - inicio) * 1000, 1)
     info = db.execute(text("SELECT DATABASE(), CURRENT_USER(), VERSION()")).one()
     banco, usuario, versao = info
     tabelas = set(db.execute(text(

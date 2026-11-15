@@ -98,7 +98,9 @@ def test_analise_de_privilegios():
     apagar = analisar_privilegios([f"GRANT SELECT, INSERT, UPDATE, DELETE ON `{b}`.* TO `app`@`%`"], b)
     assert "DELETE" in apagar["alertas"][0]
     assert "DROP" in analisar_privilegios(["GRANT DROP ON *.* TO `app`@`%`"], b)["alertas"][0]
-    assert analisar_privilegios([f"GRANT SELECT ON `{b}`.* TO `app`@`%`"], b)["privilegios_faltando"] == ["INSERT", "UPDATE"]
+    assert analisar_privilegios([f"GRANT SELECT ON `{b}`.* TO `app`@`%`"], b)["privilegios_faltando"] == [
+        "INSERT", "UPDATE", "DELETE em projeto_metodologia"]
+    assert analisar_privilegios(minimo[:2], b)["privilegios_faltando"] == ["DELETE em projeto_metodologia"]
 
 
 def test_consultas_pela_sessao_da_api():
