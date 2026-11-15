@@ -6,12 +6,14 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app.auth.security import hash_senha
 from app.config import get_settings
 from app.core.database import SessionLocal
+from app.core.logs import configurar_logs, registrar_requisicao
 from app.core.erros import ErroAplicacao, NaoAutenticado
 from app.models import Perfil, Usuario, agora_utc
 from app.repositories.usuarios import id_perfil
@@ -22,6 +24,7 @@ from app.routes import (
     organizacoes,
     projetos,
     relatorios,
+    saude,
     transacoes,
     usuarios,
 )
@@ -51,6 +54,7 @@ async def lifespan(_: FastAPI):
 
 
 settings = get_settings()
+configurar_logs(settings.log_level)
 app = FastAPI(
     title=settings.app_name,
     version="1.0.0",
@@ -68,6 +72,9 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+
+app.middleware("http")(registrar_requisicao)
 
 
 @app.middleware("http")
@@ -91,8 +98,10 @@ async def erro_validacao(_: Request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(exc.errors()), "codigo": "DADOS_INVALIDOS"})
 
 
-# Códigos do cliente MySQL para falha de conexão (servidor fora do ar, conexão perdida).
-ERROS_CONEXAO_MYSQL = {2002, 2003, 2005, 2006, 2013, 2055}
+# Códigos do cliente MySQL para falha de conexão (servidor fora do ar, conexão perdida, credencial recusada).
+ERROS_CONEXAO_MYSQL = {1045, 2002, 2003, 2005, 2006, 2013, 2055}
+# Usuário da aplicação sem privilégio para a operação (configuração do banco, não erro do cliente).
+ERROS_PERMISSAO_MYSQL = {1044, 1142, 1143}
 
 
 @app.exception_handler(DBAPIError)
@@ -103,6 +112,9 @@ async def erro_banco(_: Request, exc: DBAPIError):
         return JSONResponse(status_code=409, content={"detail": str(exc.orig.args[1]), "codigo": "REGISTRO_IMUTAVEL"})
     if codigo == 3819:
         return JSONResponse(status_code=409, content={"detail": "Operação viola uma regra do banco (saldo ou valor inválido)", "codigo": "RESTRICAO_VIOLADA"})
+    if codigo in ERROS_PERMISSAO_MYSQL:
+        logger.error("Usuário do banco sem privilégio para a operação: %s", exc.orig)
+        return JSONResponse(status_code=500, content={"detail": "Operação não permitida ao usuário da aplicação no banco", "codigo": "PERMISSAO_BANCO"})
     if exc.connection_invalidated or (isinstance(exc, OperationalError) and codigo in ERROS_CONEXAO_MYSQL):
         logger.error("Banco de dados indisponível: %s", exc.orig)
         return JSONResponse(status_code=503, content={"detail": "Banco de dados indisponível. Tente novamente em instantes.", "codigo": "BANCO_INDISPONIVEL"})
@@ -110,17 +122,12 @@ async def erro_banco(_: Request, exc: DBAPIError):
     return JSONResponse(status_code=500, content={"detail": "Erro interno ao acessar o banco de dados", "codigo": "ERRO_BANCO"})
 
 
+@app.exception_handler(PoolTimeoutError)
+async def pool_esgotado(_: Request, exc: PoolTimeoutError):
+    logger.error("Pool de conexões esgotado: %s", exc)
+    return JSONResponse(status_code=503, content={"detail": "Servidor ocupado. Tente novamente em instantes.", "codigo": "BANCO_OCUPADO"})
+
+
 for r in (auth, usuarios, organizacoes, projetos, creditos, transacoes, auditoria, relatorios):
     app.include_router(r.router, prefix="/api")
-
-
-@app.get("/health", tags=["Infra"])
-@app.get("/api/health", tags=["Infra"])
-def health():
-    try:
-        with SessionLocal() as db:
-            db.execute(text("SELECT 1"))
-        banco = "ok"
-    except SQLAlchemyError:
-        banco = "indisponivel"
-    return {"status": "ok" if banco == "ok" else "degradado", "banco": banco}
+app.include_router(saude.router)

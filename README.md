@@ -48,7 +48,9 @@ cp .env.example .env      # preencha os valores (o .env é ignorado pelo Git)
 |---|---|
 | `APP_ENV` | `development` ou `production`. Fora de `development`, a API exige `SECRET_KEY` (≥ 32 caracteres), `DATABASE_PASSWORD` e `ADMIN_SENHA` próprias |
 | `SECRET_KEY` | Assinatura dos tokens JWT. Em `development`, se vazia, é gerada uma chave temporária a cada start. Gere com `openssl rand -hex 32` |
-| `DATABASE_HOST` / `DATABASE_PORT` / `DATABASE_NAME` / `DATABASE_USER` / `DATABASE_PASSWORD` | Conexão MySQL. O usuário `root` é recusado pela API |
+| `DATABASE_HOST` / `DATABASE_PORT` / `DATABASE_NAME` / `DATABASE_USER` / `DATABASE_PASSWORD` | Conexão MySQL. O usuário `root` é recusado pela API; use o usuário de privilégios mínimos de [`docs/CONEXAO_BANCO.md`](docs/CONEXAO_BANCO.md) |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_TIMEOUT` / `DB_POOL_RECYCLE` / `DB_CONNECT_TIMEOUT` | Pool de conexões (padrões 5 / 10 / 30 s / 1800 s / 10 s) |
+| `LOG_LEVEL` | Nível dos logs da API (`INFO`) |
 | `CORS_ORIGINS`, `JWT_EXPIRATION_MINUTES`, `ADMIN_EMAIL`, `ADMIN_SENHA`, `MYSQL_ROOT_PASSWORD` | Opcionais (ver comentários no `.env.example`) |
 | `VITE_API_URL`, `VITE_MODO_DEMONSTRACAO` | Frontend (build): URL da API (padrão `/api`) e aviso de dados fictícios (padrão ativo; `false` desativa) |
 
@@ -121,6 +123,6 @@ Situação no **ambiente local** com o schema oficial (`database/oficial/01` + `
 | RNF02 Segurança | Implementado | bcrypt, JWT, RBAC, rate limit, CORS, cabeçalhos, Pydantic, usuário MySQL restrito | `test_auth_seguranca.py` |
 | RNF03 OCI | Preparado, **não implantado** | `docker-compose.oci.yml`, [docs/deploy-oci.md](docs/deploy-oci.md) | — |
 | RNF04 Backup e recuperação | Pendente (responsável pelo banco); API reconecta sozinha | `pool_pre_ping`/`pool_recycle`, 503 `BANCO_INDISPONIVEL` | — |
-| RNF05 Monitoramento | Pendente | Apenas `GET /api/health` | — |
+| RNF05 Monitoramento | Parcial | Logs por requisição (`X-Request-ID`), `GET /api/health` e `GET /api/health/banco` (pool, schema, privilégios); monitoramento de consultas é do responsável pelo banco | `test_conexao.py` |
 
 Veja a pasta [`docs/`](docs/) para os detalhes.

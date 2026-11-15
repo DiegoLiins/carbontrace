@@ -141,7 +141,7 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 
 - Corpo de erro padronizado: `{"detail": "<mensagem em português>", "codigo": "<CODIGO_ESTAVEL>"}`. O campo `detail` é mantido para compatibilidade com o frontend.
 - Serviços lançam exceções de domínio de `core/erros.py`: `NaoEncontrado` (404), `AcessoNegado` (403), `RegraViolada` (400), `Conflito` (409). Um handler global as converte em HTTP.
-- Erros do banco: trigger (`SQLSTATE 45000`/1644) → 409; `IntegrityError` → 409; banco indisponível (erros de conexão MySQL) → 503; demais → 500 com log, sem detalhes internos na resposta.
+- Erros do banco: trigger (`SQLSTATE 45000`/1644) → 409; `IntegrityError` → 409; banco indisponível (erros de conexão MySQL, senha recusada) ou pool esgotado → 503; usuário do banco sem privilégio → 500 `PERMISSAO_BANCO`; demais → 500 com log, sem detalhes internos na resposta. Conexão, pool, privilégios mínimos e logs: `docs/CONEXAO_BANCO.md`.
 - Frontend: `services/api.ts` converte respostas em `ApiError(status, mensagem)`; `401` encerra a sessão; páginas exibem a mensagem do `detail`.
 
 ### Documentação

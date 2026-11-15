@@ -35,7 +35,8 @@ Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql
 | POST | `/ledger/verificar` | Auditor, Administrador | Verifica a cadeia inteira |
 | GET | `/logs` | Auditor, Administrador | `log_auditoria` |
 | GET | `/dashboard` · `/relatorios/co2` · `/relatorios/co2.csv` | autenticado | Indicadores e relatório de CO₂ |
-| GET | `/health` | público | Saúde da API e do banco |
+| GET | `/api/health` (e `/health`) | público | Saúde da API e do banco (latência) |
+| GET | `/api/health/banco` | ADMINISTRADOR | Diagnóstico da conexão: schema, privilégios, pool (veja `CONEXAO_BANCO.md`) |
 
 ## Códigos de erro
 

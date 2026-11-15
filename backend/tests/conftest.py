@@ -11,7 +11,7 @@ from sqlalchemy.engine import make_url
 TEST_DB = os.environ.get("TEST_DATABASE_NAME", "carbontrace_test")
 ADMIN_URL = os.environ.get("TEST_ADMIN_DATABASE_URL", "mysql+pymysql://root:root@localhost:3306/mysql")
 _admin = make_url(ADMIN_URL)
-# A API roda nos testes com um usuário sem privilégios administrativos (apenas SELECT, INSERT, UPDATE);
+# A API roda nos testes com o mesmo privilégio mínimo de produção (SELECT, INSERT, UPDATE e DELETE só em projeto_metodologia);
 # o usuário administrativo é usado somente para criar/destruir o banco de testes e simular adulterações.
 APP_USER, APP_SENHA = "ct_app_test", "ct_app_test"
 os.environ.update({
@@ -75,6 +75,8 @@ def banco_de_testes():
         cur.execute(f"CREATE USER IF NOT EXISTS '{APP_USER}'@'%' IDENTIFIED BY '{APP_SENHA}'")
         cur.execute(f"GRANT SELECT, INSERT, UPDATE ON `{TEST_DB}`.* TO '{APP_USER}'@'%'")
     aplicar_schema()
+    with conectar() as conn, conn.cursor() as cur:
+        cur.execute(f"GRANT DELETE ON `{TEST_DB}`.`projeto_metodologia` TO '{APP_USER}'@'%'")
     yield
 
 
