@@ -2,6 +2,8 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
@@ -80,6 +82,11 @@ async def cabecalhos_seguranca(request: Request, call_next):
 async def erro_aplicacao(_: Request, exc: ErroAplicacao):
     cabecalhos = {"WWW-Authenticate": "Bearer"} if isinstance(exc, NaoAutenticado) else None
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.mensagem, "codigo": exc.codigo}, headers=cabecalhos)
+
+
+@app.exception_handler(RequestValidationError)
+async def erro_validacao(_: Request, exc: RequestValidationError):
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(exc.errors()), "codigo": "DADOS_INVALIDOS"})
 
 
 # Códigos do cliente MySQL para falha de conexão (servidor fora do ar, conexão perdida).
