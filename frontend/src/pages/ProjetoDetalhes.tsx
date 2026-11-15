@@ -38,7 +38,10 @@ export default function ProjetoDetalhes() {
   const recarregar = () => { p.recarregar(); mons.recarregar(); creds.recarregar(); evid.recarregar(); hist.recarregar() }
   const abrirResponsavel = async () => {
     const lista = await acao.executar(() => projetosService.responsaveis(id))
-    if (lista) { setCandidatos(lista); setF({ resp: String(proj.responsavel.id_usuario) }); setModal('resp') }
+    if (lista) {
+      const atual = lista.find((u) => u.id_usuario === proj.responsavel.id_usuario) ?? lista[0]
+      setCandidatos(lista); setF({ resp: atual ? String(atual.id_usuario) : '' }); setModal('resp')
+    }
   }
   const rodar = async (fn: () => Promise<unknown>) => { if (await acao.executar(fn)) { setModal(null); setF({}); recarregar() } }
 
