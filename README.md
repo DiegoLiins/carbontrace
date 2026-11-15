@@ -110,7 +110,7 @@ Situação no **ambiente local** com o schema oficial (`database/oficial/01` + `
 
 | Requisito | Situação | Implementação | Evidência |
 |---|---|---|---|
-| RF01 Usuários e perfis | Implementado | 5 perfis oficiais; autocadastro Vendedor/Comprador com empresa `PENDENTE`; `/api/usuarios` (Administrador); JWT + RBAC | `test_auth_seguranca.py` |
+| RF01 Usuários e perfis | Implementado | 5 perfis oficiais; autocadastro Vendedor/Comprador com empresa `PENDENTE`; `/api/usuarios` (Administrador); JWT + RBAC; logout no servidor ([matriz](docs/AUTENTICACAO_PERMISSOES.md)) | `test_auth_seguranca.py`, `test_perfis.py` |
 | RF02 Projetos | Implementado | `/api/projetos` por empresa, metodologias, envio à certificadora, suspensão | `test_fluxo.py` |
 | RF03 Emissão de créditos | Implementado | Crédito emitido na certificação do projeto ou na aprovação de monitoramento | `test_fluxo.py` |
 | RF04 Compra, venda e transferência | Implementado | `/api/ofertas` (preço por tCO₂e), `/api/transacoes/compras`, `/transferencias` | `test_fluxo.py` |

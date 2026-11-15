@@ -62,6 +62,12 @@ def autenticar(db: Session, email: str, senha: str, origem: str) -> tuple[str, U
         db.commit()
         raise NaoAutenticado("E-mail ou senha inválidos", "CREDENCIAIS_INVALIDAS")
     _tentativas.pop(chave, None)
-    registrar_log(db, usuario, "LOGIN", "usuario", usuario.id_usuario, None, origem)
+    log = registrar_log(db, usuario, "LOGIN", "usuario", usuario.id_usuario, None, origem)
     db.commit()
-    return criar_token(usuario.id_usuario, usuario.perfil), usuario
+    return criar_token(usuario.id_usuario, usuario.perfil, log.id_log), usuario
+
+
+def encerrar_sessoes(db: Session, usuario: Usuario, ip: str | None) -> None:
+    """Logout: o registro LOGOUT revoga todos os tokens do usuário emitidos antes dele (todos os aparelhos)."""
+    registrar_log(db, usuario, "LOGOUT", "usuario", usuario.id_usuario, None, ip)
+    db.commit()

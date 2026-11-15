@@ -25,6 +25,12 @@ def login(dados: LoginEntrada, request: Request, db: Session = Depends(get_db)):
     return TokenOut(access_token=token, usuario=UsuarioOut.model_validate(usuario))
 
 
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT,
+             summary="Encerrar a sessão (revoga os tokens emitidos até agora)")
+def logout(request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_atual)):
+    autenticacao.encerrar_sessoes(db, usuario, ip_cliente(request))
+
+
 @router.get("/me", response_model=UsuarioOut, summary="Usuário autenticado")
 def me(usuario: Usuario = Depends(usuario_atual)):
     return usuario

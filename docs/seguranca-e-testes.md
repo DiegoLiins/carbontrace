@@ -5,7 +5,8 @@
 | Controle | Onde |
 |---|---|
 | Senhas com bcrypt (salt por usuário) e política de força | `auth/security.py`, `schemas.py` |
-| JWT HS256 com expiração; `sub` e `exp` obrigatórios; algoritmo fixo (rejeita `none`) | `auth/security.py` |
+| JWT HS256 com expiração; `sub`, `sid` e `exp` obrigatórios; algoritmo fixo (rejeita `none`) | `auth/security.py` |
+| Logout no servidor: `LOGOUT` em `log_auditoria` revoga os tokens anteriores | `services/autenticacao.py`, `auth/deps.py` |
 | Perfil sempre lido do banco (claim do token não concede privilégios) | `auth/deps.py` |
 | Usuário desativado perde acesso imediatamente | `auth/deps.py` |
 | RBAC por endpoint + verificação de propriedade (anti-IDOR) | `deps.exigir_perfis`, routers |
@@ -23,10 +24,13 @@
 
 | Arquivo | Cobertura |
 |---|---|
-| `test_auth.py` | registro, login, senha fraca, e-mail duplicado, perfis privilegiados, rate limit, admin inicial |
-| `test_seguranca.py` | rotas sem token, token adulterado/expirado/`alg=none`, escalonamento via claim, usuário desativado, RBAC, IDOR, SQL injection, validação, CORS, cabeçalhos, CSV |
-| `test_fluxo.py` | fluxo completo projeto → crédito → validação → oferta → compra → relatório/dashboard, regras de status |
-| `test_venda_duplicada.py` | RF06: segunda compra, revenda, **6 compras concorrentes** (apenas 1 sucede), duplicidade direta no banco |
-| `test_imutabilidade_hash.py` | RNF01: triggers bloqueiam UPDATE/DELETE; RF07: auditoria íntegra, verificação individual, detecção de adulteração com trigger removido, quebra da cadeia, erro de trigger → HTTP 409 |
+| `test_auth_seguranca.py` | autocadastro, duplicidades, política de senha, limite de tentativas, admin inicial, RBAC, IDOR, usuário desativado, cabeçalhos, CSV |
+| `test_perfis.py` | matriz perfil × rota (permitido/negado/sem token), logout, token adulterado/sem `sid`/`alg=none`, perfil no token ignorado, tentativas de escalonamento |
+| `test_fluxo.py` | fluxo completo projeto → certificação → crédito → anúncio → compra → auditoria, regras de status |
+| `test_concorrencia.py` | compras e anúncios simultâneos sem vender além do saldo |
+| `test_imutabilidade_hash.py` | RNF01: triggers bloqueiam UPDATE/DELETE; RF07: cadeia SHA-256, verificação individual, detecção de adulteração |
+| `test_conexao.py` | healthchecks, diagnóstico, privilégios mínimos, banco desligado, senha errada, logs sem dados sensíveis |
 
 Execução: ver README. Os testes usam um banco isolado (`carbontrace_test`) recriado a cada execução.
+
+Matriz de permissões por perfil: [`AUTENTICACAO_PERMISSOES.md`](AUTENTICACAO_PERMISSOES.md).

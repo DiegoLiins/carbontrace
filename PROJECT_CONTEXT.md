@@ -78,7 +78,7 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 | `services/` | Regras de negócio (RF02–RF09), fronteira transacional (`commit`/`rollback`), concorrência (`FOR UPDATE`), cadeia de HASH. Lança erros de domínio | Conhecer `Request`/`HTTPException` |
 | `repositories/` | Consultas SQLAlchemy reutilizáveis (buscar, listar com filtros, bloquear) | Decidir regra de negócio ou fazer `commit` |
 | `models/` | Mapeamento ORM do schema **fornecido pelo responsável pelo banco** (oficial + ajustes autorizados) | Definir estrutura nova de banco |
-| `auth/` | Hash de senha (bcrypt), JWT, `usuario_atual`, `exigir_perfis` | — |
+| `auth/` | Hash de senha (bcrypt), JWT, `usuario_atual`, `exigir_perfis`, revogação por logout (ver `docs/AUTENTICACAO_PERMISSOES.md`) | — |
 | `config/` | `Settings` lidas de variáveis de ambiente / `.env` | Conter credenciais reais |
 | `core/` | Infraestrutura transversal: sessão do banco, erros e handlers, HASH canônico, logging | Regra de negócio |
 

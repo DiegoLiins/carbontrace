@@ -14,6 +14,7 @@ export const authService = {
   login: (email: string, senha: string) => api.post<RespostaLogin>('/auth/login', { email, senha }),
   registrar: (dados: DadosRegistro) => api.post<Usuario>('/auth/registrar', dados),
   usuarioAtual: () => api.get<Usuario>('/auth/me'),
+  logout: () => api.post<void>('/auth/logout'),
 }
 
 export const usuariosService = {

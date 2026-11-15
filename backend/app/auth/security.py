@@ -17,12 +17,14 @@ def verificar_senha(senha: str, senha_hash: str) -> bool:
         return False
 
 
-def criar_token(usuario_id: int, perfil: str) -> str:
+def criar_token(usuario_id: int, perfil: str, sessao: int) -> str:
     settings = get_settings()
     agora = datetime.now(timezone.utc)
     payload = {
         "sub": str(usuario_id),
         "perfil": perfil,
+        # id do registro LOGIN em log_auditoria; um LOGOUT posterior revoga o token.
+        "sid": sessao,
         "iat": agora,
         "exp": agora + timedelta(minutes=settings.jwt_expiration_minutes),
     }
@@ -35,5 +37,5 @@ def decodificar_token(token: str) -> dict:
         token,
         settings.secret_key,
         algorithms=[settings.jwt_algorithm],
-        options={"require": ["sub", "exp"]},
+        options={"require": ["sub", "exp", "sid"]},
     )

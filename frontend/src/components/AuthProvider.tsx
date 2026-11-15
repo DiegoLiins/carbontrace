@@ -8,13 +8,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null)
   const [carregando, setCarregando] = useState(true)
 
-  const logout = useCallback(() => {
+  const encerrarLocal = useCallback(() => {
     tokenStore.clear()
     setUsuario(null)
   }, [])
 
+  const logout = useCallback(() => {
+    // O token é lido de forma síncrona pela requisição, antes de ser apagado do navegador.
+    if (tokenStore.get()) authService.logout().catch(() => undefined)
+    encerrarLocal()
+  }, [encerrarLocal])
+
   useEffect(() => {
-    setUnauthorizedHandler(logout)
+    setUnauthorizedHandler(encerrarLocal)
     if (!tokenStore.get()) {
       setCarregando(false)
       return
@@ -22,9 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authService
       .usuarioAtual()
       .then(setUsuario)
-      .catch(logout)
+      .catch(encerrarLocal)
       .finally(() => setCarregando(false))
-  }, [logout])
+  }, [encerrarLocal])
 
   const login = useCallback(async (email: string, senha: string) => {
     const r = await authService.login(email, senha)

@@ -7,6 +7,7 @@ Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql
 |---|---|---|---|
 | POST | `/auth/registrar` | público | Autocadastro de Vendedor/Comprador com empresa (criada `PENDENTE`) |
 | POST | `/auth/login` | público | JWT + usuário (limite de tentativas) |
+| POST | `/auth/logout` | autenticado | Encerra a sessão: revoga os tokens do usuário emitidos até agora (204) |
 | GET | `/auth/me` | autenticado | Usuário atual |
 | GET/POST, PATCH `/{id}` | `/usuarios` | Administrador | Usuários de qualquer perfil, com vínculo a empresa ou certificadora |
 | GET/POST, PATCH `/{id}` | `/empresas` | Administrador | Empresas; `PATCH` ativa/desativa |
@@ -43,7 +44,7 @@ Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql
 | Código | Situação |
 |---|---|
 | 400 | Regra de negócio (saldo insuficiente, empresa pendente, comprar o próprio anúncio…) |
-| 401 | Token ausente, inválido, expirado ou usuário desativado |
+| 401 | Token ausente, inválido, expirado, sessão encerrada por logout (`SESSAO_ENCERRADA`) ou usuário desativado |
 | 403 | Perfil sem permissão ou recurso de outra empresa/certificadora |
 | 404 | Recurso inexistente |
 | 409 | Conflito: transação já auditada, preço alterado, ledger ocupado, bloqueio de trigger de imutabilidade |
