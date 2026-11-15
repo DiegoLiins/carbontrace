@@ -10,13 +10,21 @@ from app.models import Usuario
 from app.repositories.usuarios import buscar_por_email
 
 _tentativas: dict[str, deque] = defaultdict(deque)
+_LIMITE_CHAVES = 10_000
 # Hash fixo para equalizar o tempo de resposta quando o e-mail não existe.
 _HASH_FICTICIO = hash_senha("senha-ficticia-para-tempo-constante")
+
+
+def _descartar_expiradas(agora: float, janela: int) -> None:
+    for chave in [c for c, fila in _tentativas.items() if not fila or agora - fila[-1] > janela]:
+        del _tentativas[chave]
 
 
 def _checar_limite(chave: str) -> None:
     s = get_settings()
     agora = time.monotonic()
+    if len(_tentativas) >= _LIMITE_CHAVES:
+        _descartar_expiradas(agora, s.login_janela_segundos)
     fila = _tentativas[chave]
     while fila and agora - fila[0] > s.login_janela_segundos:
         fila.popleft()
