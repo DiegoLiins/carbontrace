@@ -19,14 +19,14 @@ def dashboard(db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)
 
 
 @router.get("/relatorios/co2", summary="tCO₂e emitidas e comercializadas por projeto")
-def relatorio(db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)):
-    return svc.relatorio_co2(db)
+def relatorio(db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_atual)):
+    return svc.relatorio_co2(db, usuario)
 
 
 @router.get("/relatorios/co2.csv", summary="Relatório de CO₂ em CSV")
-def relatorio_csv(db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)):
+def relatorio_csv(db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_atual)):
     saida = io.StringIO()
-    linhas = svc.relatorio_co2(db)
+    linhas = svc.relatorio_co2(db, usuario)
     campos = ["id_projeto", "nome", "tipo", "status", "id_empresa", "creditos", "emitido_tco2e", "comercializado_tco2e"]
     escritor = csv.DictWriter(saida, fieldnames=campos, delimiter=";")
     escritor.writeheader()

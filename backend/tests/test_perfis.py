@@ -19,6 +19,8 @@ MATRIZ = [
     ("GET", "/api/relatorios/co2", None, TODOS),
     ("GET", "/api/projetos", None, TODOS),
     ("GET", "/api/projetos/{pid}", None, TODOS),
+    ("GET", "/api/projetos/{pid}/historico", None, TODOS),
+    ("GET", "/api/projetos/{pid}/responsaveis", None, {ADM, VEN}),
     ("GET", "/api/creditos", None, TODOS),
     ("GET", "/api/ofertas", None, TODOS),
     ("GET", "/api/certificadoras", None, TODOS),

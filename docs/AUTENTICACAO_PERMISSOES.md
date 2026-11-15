@@ -57,6 +57,8 @@ Legenda: ✔ permitido, — negado (403). Sem token, todas as rotas abaixo respo
 | Anúncios | `POST /ofertas` (só quem tem o crédito em carteira) | — | ✔ | ✔ | — | — |
 | Anúncios | `POST /ofertas/{id}/cancelar` (dono do anúncio) | ✔ | ✔ | ✔ | — | — |
 | Projetos | `POST /projetos` | — | ✔ | — | — | — |
+| Projetos | `GET /projetos/{id}/historico` (linha do tempo a partir do `log_auditoria`) | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Projetos | `GET /projetos/{id}/responsaveis`, troca de `id_usuario_responsavel` no `PATCH` (empresa responsável) | ✔ | ✔ | — | — | — |
 | Projetos | `PATCH /projetos/{id}`, enviar, monitoramentos, evidências (empresa responsável) | ✔ | ✔ | — | — | — |
 | Projetos | `POST /projetos/{id}/situacao` | ✔ | — | — | — | — |
 | Certificação | `POST /projetos/{id}/certificacao`, `/monitoramentos/{id}/decisao`, `GET /monitoramentos/para-certificar` (só a certificadora designada) | — | — | — | — | ✔ |
@@ -65,6 +67,16 @@ Legenda: ✔ permitido, — negado (403). Sem token, todas as rotas abaixo respo
 | Auditoria | `POST /transacoes/{id}/auditoria` | — | — | — | ✔ | — |
 | Ledger e logs | `GET /ledger`, `POST /ledger/verificar`, `GET /logs` | ✔ | — | — | ✔ | — |
 | Saúde | `GET /health/banco` | ✔ | — | — | — | — |
+
+**Visibilidade de projetos** (vale para `GET /projetos`, detalhe, monitoramentos, evidências, histórico e `/relatorios/co2`):
+
+| Perfil | Vê |
+|---|---|
+| Administrador, Auditor | Todos os projetos |
+| Vendedor, Comprador | Os da própria empresa + os `APROVADO`/`SUSPENSO` de todas |
+| Certificadora | Os designados a ela + os `APROVADO`/`SUSPENSO` |
+
+Projeto fora da visão do usuário responde `404`, sem revelar que existe. O dashboard mostra apenas totais agregados.
 
 Além do perfil, os serviços conferem a **posse** do registro: uma empresa só altera os próprios projetos, anúncios e transações, e uma certificadora só avalia os projetos designados a ela.
 

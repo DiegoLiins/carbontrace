@@ -6,7 +6,8 @@ from app.auth.deps import exigir_perfis, usuario_atual
 from app.core.database import get_db
 from app.models import Perfil, StatusProjeto, Usuario
 from app.schemas import (
-    CreditoOut, DecisaoMonitoramento, DecisaoProjeto, EvidenciaCriacao, EvidenciaOut, MonitoramentoCriacao,
+    CreditoOut, DecisaoMonitoramento, DecisaoProjeto, EventoProjetoOut, EvidenciaCriacao, EvidenciaOut,
+    MonitoramentoCriacao, UsuarioResumo,
     MonitoramentoOut, ProjetoAtualizacao, ProjetoCriacao, ProjetoOut, RegistroEmissaoCriacao, SituacaoProjeto,
 )
 from app.services import projetos as svc
@@ -34,8 +35,20 @@ def criar(dados: ProjetoCriacao, db: Session = Depends(get_db), usuario: Usuario
 
 
 @router.get("/projetos/{id_projeto}", response_model=ProjetoOut, summary="Detalhar projeto")
-def detalhar(id_projeto: int, db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)):
-    return svc.obter_projeto(db, id_projeto)
+def detalhar(id_projeto: int, db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_atual)):
+    return svc.obter_visivel(db, id_projeto, usuario)
+
+
+@router.get("/projetos/{id_projeto}/historico", response_model=list[EventoProjetoOut],
+            summary="Linha do tempo do projeto (a partir do log de auditoria)")
+def historico(id_projeto: int, db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_atual)):
+    return svc.historico(db, id_projeto, usuario)
+
+
+@router.get("/projetos/{id_projeto}/responsaveis", response_model=list[UsuarioResumo],
+            summary="Vendedores ativos da empresa que podem ser responsáveis")
+def responsaveis(id_projeto: int, db: Session = Depends(get_db), usuario: Usuario = Depends(gestores)):
+    return svc.listar_responsaveis(db, id_projeto, usuario)
 
 
 @router.patch("/projetos/{id_projeto}", response_model=ProjetoOut, summary="Editar projeto (empresa responsável)")
@@ -60,8 +73,8 @@ def situacao(id_projeto: int, dados: SituacaoProjeto, db: Session = Depends(get_
 
 
 @router.get("/projetos/{id_projeto}/monitoramentos", response_model=list[MonitoramentoOut], summary="Monitoramentos do projeto")
-def listar_monitoramentos(id_projeto: int, db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)):
-    return svc.listar_monitoramentos(db, id_projeto)
+def listar_monitoramentos(id_projeto: int, db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_atual)):
+    return svc.listar_monitoramentos(db, id_projeto, usuario)
 
 
 @router.post("/projetos/{id_projeto}/monitoramentos", response_model=MonitoramentoOut, status_code=status.HTTP_201_CREATED,
@@ -96,8 +109,8 @@ def decidir_monitoramento(id_monitoramento: int, dados: DecisaoMonitoramento, db
 
 
 @router.get("/projetos/{id_projeto}/evidencias", response_model=list[EvidenciaOut], summary="Evidências do projeto")
-def listar_evidencias(id_projeto: int, db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)):
-    return svc.listar_evidencias(db, id_projeto)
+def listar_evidencias(id_projeto: int, db: Session = Depends(get_db), usuario: Usuario = Depends(usuario_atual)):
+    return svc.listar_evidencias(db, id_projeto, usuario)
 
 
 @router.post("/projetos/{id_projeto}/evidencias", response_model=EvidenciaOut, status_code=status.HTTP_201_CREATED,

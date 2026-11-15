@@ -75,6 +75,7 @@ export interface Verificacao {
   divergencias: { id_historico: number | null; id_transacao: number | null; motivo: string }[]
 }
 export interface VerificacaoTransacao { id_transacao: number; registrado: boolean; integro: boolean; hash_atual: string | null; motivos: string[] }
+export interface EventoProjeto { id_log: number; acao: string; entidade: string; id_registro_afetado: string | null; detalhes: unknown; data_hora: string; usuario: UsuarioResumo | null }
 export interface Log { id_log: number; id_usuario: number | null; acao: string; entidade: string; id_registro_afetado: string | null; detalhes: unknown; data_hora: string; endereco_ip: string | null }
 
 export interface Par { creditos: number; tco2e: Decimal }

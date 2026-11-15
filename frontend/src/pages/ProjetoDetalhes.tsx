@@ -5,8 +5,15 @@ import { useAcao } from '../hooks/useAcao'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
 import { creditosService, projetosService } from '../services'
-import type { Monitoramento } from '../types'
-import { data, dataHora, hoje, numero, status, tipoProjeto, toneladas } from '../utils/format'
+import type { Monitoramento, UsuarioResumo } from '../types'
+import { PERFIS, data, dataHora, hoje, numero, status, tipoProjeto, toneladas } from '../utils/format'
+
+const EVENTOS: Record<string, string> = {
+  CRIAR_PROJETO: 'Projeto cadastrado', ATUALIZAR_PROJETO: 'Projeto editado', ENVIAR_CERTIFICACAO: 'Enviado para certificação',
+  CERTIFICAR_PROJETO: 'Avaliado pela certificadora', ALTERAR_SITUACAO_PROJETO: 'Situação alterada pelo administrador',
+  CRIAR_MONITORAMENTO: 'Monitoramento aberto', CONCLUIR_MONITORAMENTO: 'Monitoramento concluído',
+  CERTIFICAR_MONITORAMENTO: 'Monitoramento avaliado', ADICIONAR_EVIDENCIA: 'Evidência adicionada',
+}
 
 export default function ProjetoDetalhes() {
   const id = Number(useParams().id)
@@ -16,7 +23,9 @@ export default function ProjetoDetalhes() {
   const mons = useApi(`m${id}`, () => projetosService.monitoramentos(id))
   const creds = useApi(`c${id}`, () => creditosService.listar({ id_projeto: id }))
   const evid = useApi(`e${id}`, () => projetosService.evidencias(id))
-  const [modal, setModal] = useState<'mon' | 'reg' | 'evid' | null>(null)
+  const hist = useApi(`h${id}`, () => projetosService.historico(id))
+  const [modal, setModal] = useState<'mon' | 'reg' | 'evid' | 'resp' | null>(null)
+  const [candidatos, setCandidatos] = useState<UsuarioResumo[]>([])
   const [monAtual, setMonAtual] = useState<Monitoramento | null>(null)
   const [f, setF] = useState<Record<string, string>>({})
   const campo = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
@@ -25,7 +34,12 @@ export default function ProjetoDetalhes() {
   if (p.erro || !p.dados) return <Alert>{p.erro ?? 'Projeto não encontrado'}</Alert>
   const proj = p.dados
   const dono = tem('VENDEDOR') && usuario?.id_empresa === proj.id_empresa
-  const recarregar = () => { p.recarregar(); mons.recarregar(); creds.recarregar(); evid.recarregar() }
+  const gestor = dono || tem('ADMINISTRADOR')
+  const recarregar = () => { p.recarregar(); mons.recarregar(); creds.recarregar(); evid.recarregar(); hist.recarregar() }
+  const abrirResponsavel = async () => {
+    const lista = await acao.executar(() => projetosService.responsaveis(id))
+    if (lista) { setCandidatos(lista); setF({ resp: String(proj.responsavel.id_usuario) }); setModal('resp') }
+  }
   const rodar = async (fn: () => Promise<unknown>) => { if (await acao.executar(fn)) { setModal(null); setF({}); recarregar() } }
 
   async function salvar(e: FormEvent) {
@@ -33,6 +47,7 @@ export default function ProjetoDetalhes() {
     if (modal === 'mon') await rodar(() => projetosService.criarMonitoramento(id, { periodo_inicio: f.inicio, periodo_fim: f.fim, descricao: f.descricao }))
     if (modal === 'reg' && monAtual) await rodar(() => projetosService.adicionarRegistro(monAtual.id_monitoramento,
       { tipo: f.tipo ?? 'REMOCAO', quantidade_tco2e: f.qtd, data_registro: f.data ?? hoje(), descricao: f.descricao }))
+    if (modal === 'resp') await rodar(() => projetosService.atualizar(id, { id_usuario_responsavel: Number(f.resp) }))
     if (modal === 'evid') await rodar(() => projetosService.adicionarEvidencia(id,
       { titulo: f.titulo, tipo: f.tipo ?? 'RELATORIO', caminho_arquivo: f.caminho, descricao: f.descricao }))
   }
@@ -60,7 +75,11 @@ export default function ProjetoDetalhes() {
           { rotulo: 'Localização', valor: proj.localizacao ?? '—' },
           { rotulo: 'Área', valor: proj.area_hectares ? `${numero(proj.area_hectares)} ha` : '—' },
           { rotulo: 'Certificadora', valor: proj.certificadora?.nome ?? 'Não definida' },
-          { rotulo: 'Responsável', valor: proj.responsavel.nome },
+          { rotulo: 'Responsável', valor: (
+            <span className="flex items-center gap-2">{proj.responsavel.nome}
+              {gestor && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={abrirResponsavel}>Trocar</button>}
+            </span>
+          ) },
           { rotulo: 'Período', valor: `${data(proj.data_inicio)} a ${data(proj.data_termino_prevista)}` },
           { rotulo: 'Metodologias', valor: proj.metodologias.map((m) => `${m.nome} v${m.versao}`).join(', ') || '—' },
           { rotulo: 'Cadastrado em', valor: dataHora(proj.criado_em) },
@@ -120,8 +139,21 @@ export default function ProjetoDetalhes() {
         </Card>
       </div>
 
+      <Card title="Histórico" className="mt-6">
+        {hist.carregando ? <Carregando /> : !hist.dados?.length ? <Vazio>Nenhum evento registrado.</Vazio> : (
+          <ol className="space-y-2 border-l border-slate-200 pl-4">
+            {hist.dados.map((ev) => (
+              <li key={ev.id_log} className="text-sm">
+                <span className="font-medium text-slate-800">{EVENTOS[ev.acao] ?? ev.acao}</span>
+                <span className="ml-2 text-xs text-slate-500">{dataHora(ev.data_hora)}{ev.usuario && ` · ${ev.usuario.nome} (${PERFIS[ev.usuario.perfil]})`}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
+
       <Modal aberto={modal !== null} onFechar={() => { setModal(null); acao.setErro(null) }}
-        titulo={modal === 'mon' ? 'Novo monitoramento' : modal === 'reg' ? 'Registrar medição' : 'Adicionar evidência'}>
+        titulo={modal === 'mon' ? 'Novo monitoramento' : modal === 'reg' ? 'Registrar medição' : modal === 'resp' ? 'Trocar responsável' : 'Adicionar evidência'}>
         <form onSubmit={salvar} className="space-y-4">
           {acao.erro && <Alert>{acao.erro}</Alert>}
           {modal === 'mon' && (
@@ -148,7 +180,14 @@ export default function ProjetoDetalhes() {
               <Field label="Link do arquivo" ajuda="Endereço https:// do documento"><input className="input" type="url" required onChange={campo('caminho')} /></Field>
             </>
           )}
-          <Field label="Descrição"><textarea className="input" rows={2} onChange={campo('descricao')} /></Field>
+          {modal === 'resp' && (
+            <Field label="Responsável" ajuda="Somente vendedores ativos da empresa do projeto">
+              <select className="input" value={f.resp ?? ''} onChange={campo('resp')}>
+                {candidatos.map((u) => <option key={u.id_usuario} value={u.id_usuario}>{u.nome}</option>)}
+              </select>
+            </Field>
+          )}
+          {modal !== 'resp' && <Field label="Descrição"><textarea className="input" rows={2} onChange={campo('descricao')} /></Field>}
           <Button type="submit" disabled={acao.enviando}>Salvar</Button>
         </form>
       </Modal>

@@ -1,7 +1,7 @@
 import { api, qs } from './api'
 import type {
-  Carteira, Certificadora, Credito, Dashboard, EloLedger, Empresa, Evidencia, LinhaRelatorio, Log, Metodologia, Monitoramento,
-  Oferta, Pagina, Perfil, Projeto, ProjetoEntrada, ProjetoResumo, StatusProjeto, Transacao, Usuario, Verificacao, VerificacaoTransacao,
+  Carteira, Certificadora, Credito, Dashboard, EloLedger, Empresa, EventoProjeto, Evidencia, LinhaRelatorio, Log, Metodologia, Monitoramento,
+  Oferta, Pagina, Perfil, Projeto, ProjetoEntrada, ProjetoResumo, StatusProjeto, Transacao, Usuario, UsuarioResumo, Verificacao, VerificacaoTransacao,
 } from '../types'
 
 export interface RespostaLogin { access_token: string; usuario: Usuario }
@@ -40,7 +40,9 @@ export const projetosService = {
   listar: (f: { meus?: boolean; status?: StatusProjeto | ''; busca?: string } = {}) => api.get<ProjetoResumo[]>(`/projetos${qs(f)}`),
   obter: (id: number) => api.get<Projeto>(`/projetos/${id}`),
   criar: (dados: ProjetoEntrada) => api.post<Projeto>('/projetos', dados),
-  atualizar: (id: number, dados: Partial<ProjetoEntrada>) => api.patch<Projeto>(`/projetos/${id}`, dados),
+  atualizar: (id: number, dados: Partial<ProjetoEntrada> & { id_usuario_responsavel?: number }) => api.patch<Projeto>(`/projetos/${id}`, dados),
+  historico: (id: number) => api.get<EventoProjeto[]>(`/projetos/${id}/historico`),
+  responsaveis: (id: number) => api.get<UsuarioResumo[]>(`/projetos/${id}/responsaveis`),
   enviar: (id: number) => api.post<Projeto>(`/projetos/${id}/enviar`),
   decidir: (id: number, dados: { aprovado: boolean; parecer?: string; quantidade_creditos?: string | null }) =>
     api.post<Projeto>(`/projetos/${id}/certificacao`, dados),

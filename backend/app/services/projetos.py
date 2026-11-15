@@ -3,12 +3,13 @@
 import secrets
 from decimal import Decimal
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.erros import AcessoNegado, Conflito, NaoEncontrado, RegraViolada
 from app.models import (
-    CarteiraCredito, Certificadora, Credito, Evidencia, Metodologia, Monitoramento, OrigemCredito, Perfil, Projeto,
+    CarteiraCredito, Certificadora, Credito, Evidencia, LogAuditoria, Metodologia, Monitoramento, OrigemCredito, Perfil,
+    Projeto,
     ProjetoMetodologia, RegistroEmissao, StatusMonitoramento, StatusProjeto, Usuario, agora_utc, hoje_utc,
 )
 from app.models.comum import StatusCertificadora
@@ -17,6 +18,8 @@ from app.services.logs import registrar_log
 from app.services.usuarios import exigir_empresa_ativa
 
 EDITAVEIS = {StatusProjeto.EM_ANALISE.value, StatusProjeto.REJEITADO.value}
+# Situações visíveis a qualquer perfil (o mercado mostra projetos aprovados ou suspensos).
+PUBLICOS = (StatusProjeto.APROVADO.value, StatusProjeto.SUSPENSO.value)
 
 
 def _eh(usuario: Usuario, *perfis: Perfil) -> bool:
@@ -44,6 +47,33 @@ def obter_projeto(db: Session, id_projeto: int, bloquear: bool = False) -> Proje
     return obter(db, Projeto, id_projeto, "Projeto não encontrado", bloquear)
 
 
+def filtro_visibilidade(usuario: Usuario):
+    """Administrador e Auditor veem tudo; os demais, os próprios projetos e os aprovados/suspensos."""
+    if _eh(usuario, Perfil.ADMINISTRADOR, Perfil.AUDITOR):
+        return None
+    if _eh(usuario, Perfil.CERTIFICADORA):
+        proprio = Projeto.id_certificadora == (usuario.id_certificadora or -1)
+    else:
+        proprio = Projeto.id_empresa == (usuario.id_empresa or -1)
+    return or_(proprio, Projeto.status.in_(PUBLICOS))
+
+
+def obter_visivel(db: Session, id_projeto: int, usuario: Usuario) -> Projeto:
+    """Projeto fora da visão do usuário responde 404, sem revelar que existe."""
+    consulta = select(Projeto).where(Projeto.id_projeto == id_projeto)
+    filtro = filtro_visibilidade(usuario)
+    if filtro is not None:
+        consulta = consulta.where(filtro)
+    projeto = db.execute(consulta).unique().scalar_one_or_none()
+    if projeto is None:
+        raise NaoEncontrado("Projeto não encontrado")
+    return projeto
+
+
+def _escapar_curingas(texto: str) -> str:
+    return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def listar(db: Session, usuario: Usuario, meus: bool, status: str | None, busca: str | None) -> list[Projeto]:
     consulta = select(Projeto).order_by(Projeto.id_projeto.desc())
     if meus:
@@ -51,10 +81,14 @@ def listar(db: Session, usuario: Usuario, meus: bool, status: str | None, busca:
             consulta = consulta.where(Projeto.id_certificadora == usuario.id_certificadora)
         else:
             consulta = consulta.where(Projeto.id_empresa == (usuario.id_empresa or -1))
+    filtro = filtro_visibilidade(usuario)
+    if filtro is not None:
+        consulta = consulta.where(filtro)
     if status:
         consulta = consulta.where(Projeto.status == status)
     if busca:
-        consulta = consulta.where(or_(Projeto.nome.ilike(f"%{busca}%"), Projeto.tipo.ilike(f"%{busca}%")))
+        termo = f"%{_escapar_curingas(busca)}%"
+        consulta = consulta.where(or_(Projeto.nome.ilike(termo, escape="\\"), Projeto.tipo.ilike(termo, escape="\\")))
     return list(db.execute(consulta).unique().scalars().all())
 
 
@@ -79,6 +113,21 @@ def _definir_metodologias(db: Session, projeto: Projeto, ids: list[int]) -> None
             db.add(ProjetoMetodologia(id_projeto=projeto.id_projeto, id_metodologia=id_m, data_associacao=hoje_utc()))
 
 
+def _validar_responsavel(db: Session, projeto: Projeto, id_usuario: int) -> None:
+    responsavel = db.get(Usuario, id_usuario)
+    if responsavel is None or not responsavel.ativo or responsavel.perfil != Perfil.VENDEDOR.value \
+            or responsavel.id_empresa != projeto.id_empresa:
+        raise RegraViolada("O responsável deve ser um vendedor ativo da empresa do projeto", "RESPONSAVEL_INVALIDO")
+
+
+def listar_responsaveis(db: Session, id_projeto: int, usuario: Usuario) -> list[Usuario]:
+    projeto = obter_projeto(db, id_projeto)
+    garantir_gestao(projeto, usuario)
+    return [u for u in db.execute(select(Usuario).where(Usuario.id_empresa == projeto.id_empresa, Usuario.ativo.is_(True))
+                                  .order_by(Usuario.nome)).unique().scalars().all()
+            if u.perfil == Perfil.VENDEDOR.value]
+
+
 def criar(db: Session, dados, usuario: Usuario) -> Projeto:
     empresa = exigir_empresa_ativa(usuario)
     _validar_certificadora(db, dados.id_certificadora)
@@ -97,11 +146,14 @@ def criar(db: Session, dados, usuario: Usuario) -> Projeto:
 def atualizar(db: Session, id_projeto: int, alteracoes: dict, usuario: Usuario) -> Projeto:
     projeto = obter_projeto(db, id_projeto, bloquear=True)
     garantir_gestao(projeto, usuario)
-    somente_termino = set(alteracoes) <= {"data_termino_real"}
+    # Término real e responsável podem mudar em qualquer situação; o restante só em análise ou após rejeição.
+    somente_termino = set(alteracoes) <= {"data_termino_real", "id_usuario_responsavel"}
     if projeto.status not in EDITAVEIS and not somente_termino:
         raise RegraViolada("Projeto só pode ser editado em análise ou após rejeição", "PROJETO_NAO_EDITAVEL")
     if "id_certificadora" in alteracoes:
         _validar_certificadora(db, alteracoes["id_certificadora"])
+    if "id_usuario_responsavel" in alteracoes:
+        _validar_responsavel(db, projeto, alteracoes["id_usuario_responsavel"])
     metodologias = alteracoes.pop("metodologias", None)
     for campo, valor in alteracoes.items():
         setattr(projeto, campo, valor)
@@ -176,8 +228,8 @@ def alterar_situacao(db: Session, id_projeto: int, status: StatusProjeto, admin:
 
 # Monitoramentos ---------------------------------------------------------------
 
-def listar_monitoramentos(db: Session, id_projeto: int) -> list[Monitoramento]:
-    obter_projeto(db, id_projeto)
+def listar_monitoramentos(db: Session, id_projeto: int, usuario: Usuario) -> list[Monitoramento]:
+    obter_visivel(db, id_projeto, usuario)
     return list(db.execute(select(Monitoramento).where(Monitoramento.id_projeto == id_projeto)
                            .order_by(Monitoramento.periodo_inicio.desc())).scalars().all())
 
@@ -264,8 +316,8 @@ def decidir_monitoramento(db: Session, id_mon: int, dados, usuario: Usuario) -> 
 
 # Evidências ------------------------------------------------------------------
 
-def listar_evidencias(db: Session, id_projeto: int) -> list[Evidencia]:
-    obter_projeto(db, id_projeto)
+def listar_evidencias(db: Session, id_projeto: int, usuario: Usuario) -> list[Evidencia]:
+    obter_visivel(db, id_projeto, usuario)
     return list(db.execute(select(Evidencia).where(Evidencia.id_projeto == id_projeto)
                            .order_by(Evidencia.id_evidencia.desc())).scalars().all())
 
@@ -284,3 +336,19 @@ def adicionar_evidencia(db: Session, id_projeto: int, dados, usuario: Usuario) -
     db.commit()
     db.refresh(ev)
     return ev
+
+
+# Histórico ------------------------------------------------------------------
+
+def historico(db: Session, id_projeto: int, usuario: Usuario) -> list[LogAuditoria]:
+    """Linha do tempo montada a partir de log_auditoria (o banco não tem tabela de histórico de situação)."""
+    obter_visivel(db, id_projeto, usuario)
+    mons = [str(i) for i in db.scalars(select(Monitoramento.id_monitoramento).where(Monitoramento.id_projeto == id_projeto))]
+    evids = [str(i) for i in db.scalars(select(Evidencia.id_evidencia).where(Evidencia.id_projeto == id_projeto))]
+    condicoes = [and_(LogAuditoria.entidade == "projeto", LogAuditoria.id_registro_afetado == str(id_projeto))]
+    if mons:
+        condicoes.append(and_(LogAuditoria.entidade == "monitoramento", LogAuditoria.id_registro_afetado.in_(mons)))
+    if evids:
+        condicoes.append(and_(LogAuditoria.entidade == "evidencia", LogAuditoria.id_registro_afetado.in_(evids)))
+    return list(db.execute(select(LogAuditoria).where(or_(*condicoes))
+                           .order_by(LogAuditoria.id_log)).unique().scalars().all())

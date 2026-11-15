@@ -13,7 +13,9 @@ Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql
 | GET/POST, PATCH `/{id}` | `/empresas` | Administrador | Empresas; `PATCH` ativa/desativa |
 | GET | `/empresas/ativas` | autenticado | Empresas ativas (destino de transferências) |
 | GET/POST, PATCH `/{id}` | `/certificadoras`, `/metodologias` | leitura: autenticado; escrita: Administrador | Cadastros de apoio |
-| GET | `/projetos?meus&status&busca` | autenticado | Listar projetos |
+| GET | `/projetos?meus&status&busca` | autenticado (visibilidade por perfil) | Listar projetos; `busca` trata `%` e `_` como texto |
+| GET | `/projetos/{id}/historico` | quem vê o projeto | Linha do tempo (eventos do `log_auditoria` do projeto, monitoramentos e evidências) |
+| GET | `/projetos/{id}/responsaveis` | Administrador, Vendedor dono | Vendedores ativos da empresa; troca via `PATCH {id_usuario_responsavel}` (qualquer situação) |
 | GET/POST, PATCH `/{id}` | `/projetos` | escrita: Vendedor da empresa dona | Projeto, certificadora designada e metodologias (N:N) |
 | POST | `/projetos/{id}/enviar` | Vendedor dono | `EM_ANALISE`/`REJEITADO` → `AGUARDANDO_CERTIFICACAO` |
 | POST | `/projetos/{id}/certificacao` | Certificadora designada | Aprova (emite crédito inicial opcional) ou rejeita |

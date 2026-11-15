@@ -5,7 +5,8 @@ from decimal import Decimal
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.models import CarteiraCredito, Credito, ItemTransacao, Oferta, Projeto, Transacao
+from app.models import CarteiraCredito, Credito, ItemTransacao, Oferta, Projeto, Transacao, Usuario
+from app.services.projetos import filtro_visibilidade
 
 D0 = Decimal("0")
 ATIVO = Credito.status != "CANCELADO"
@@ -85,16 +86,20 @@ def dashboard(db: Session) -> dict:
     }
 
 
-def relatorio_co2(db: Session) -> list[dict]:
+def relatorio_co2(db: Session, usuario: Usuario) -> list[dict]:
     com = _comercializado()
-    linhas = db.execute(
+    consulta = (
         select(Projeto.id_projeto, Projeto.nome, Projeto.tipo, Projeto.status, Projeto.id_empresa,
                func.count(Credito.id_credito),
                func.coalesce(func.sum(case((ATIVO, Credito.quantidade_tco2e), else_=0)), 0),
                func.coalesce(func.sum(com.c.qtd), 0))
         .outerjoin(Credito, Credito.id_projeto == Projeto.id_projeto)
         .outerjoin(com, com.c.id_credito == Credito.id_credito)
-        .group_by(Projeto.id_projeto).order_by(Projeto.id_projeto)).all()
+        .group_by(Projeto.id_projeto).order_by(Projeto.id_projeto))
+    filtro = filtro_visibilidade(usuario)
+    if filtro is not None:
+        consulta = consulta.where(filtro)
+    linhas = db.execute(consulta).all()
     return [{"id_projeto": i, "nome": n, "tipo": t, "status": s, "id_empresa": e, "creditos": c,
              "emitido_tco2e": _dec(em), "comercializado_tco2e": _dec(co)} for i, n, t, s, e, c, em, co in linhas]
 

@@ -109,6 +109,8 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 | Marketplace (ofertas) | `/mercado` | Administrador, Vendedor, Comprador |
 | Histórico de transações | `/transacoes` | todos (escopo definido pelo backend) |
 | Certificação de projetos e monitoramentos | `/certificacao` | Certificadora |
+
+Visibilidade de projetos: Administrador e Auditor veem todos; Vendedor/Comprador veem os da própria empresa e os `APROVADO`/`SUSPENSO`; Certificadora vê os designados e os `APROVADO`/`SUSPENSO` (detalhe em `docs/AUTENTICACAO_PERMISSOES.md`).
 | Auditoria de transações pendentes | `/auditoria` | Administrador, Auditor |
 | Histórico de integridade (ledger SHA-256) | `/integridade` | Administrador, Auditor |
 | Relatórios ambientais | `/relatorios` | todos |

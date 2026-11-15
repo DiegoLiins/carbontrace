@@ -33,8 +33,9 @@ class ProjetoCriacao(_ProjetoCampos):
 class ProjetoAtualizacao(_ProjetoCampos):
     nome: str | None = Field(default=None, min_length=3, max_length=150)
     data_termino_real: date | None = None
+    id_usuario_responsavel: int | None = None
 
-    _sem_nulos = field_validator("nome")(nao_nulo)
+    _sem_nulos = field_validator("nome", "id_usuario_responsavel")(nao_nulo)
 
 
 class ProjetoResumo(ORMModel):
@@ -134,3 +135,13 @@ class EvidenciaOut(ORMModel):
     tipo: str
     caminho_arquivo: str
     data_envio: datetime
+
+
+class EventoProjetoOut(ORMModel):
+    id_log: int
+    acao: str
+    entidade: str
+    id_registro_afetado: str | None = None
+    detalhes: dict | list | None = None
+    data_hora: datetime
+    usuario: UsuarioResumo | None = None
