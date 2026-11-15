@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from tests.conftest import auditar, comprar
+from tests.conftest import auditar, comprar, executar
 
 
 def _saldo(client, usuario, id_credito) -> Decimal:
@@ -99,6 +99,26 @@ def test_transferencia_auditada(client, cenario, fabrica):
     assert t.status_code == 201, t.text
     assert auditar(client, cenario, t.json()["id_transacao"]).json()["status"] == "CONCLUIDA"
     assert _saldo(client, cenario["vendedor"], cenario["credito"]["id_credito"]) == Decimal("85")
+
+
+def test_transferencia_reduz_anuncio_acima_do_saldo(client, cenario, fabrica):
+    t = client.post("/api/transacoes/transferencias", headers=cenario["vendedor"]["headers"], json={
+        "id_credito": cenario["credito"]["id_credito"], "id_empresa_destino": fabrica.empresa(), "quantidade": "70"})
+    assert auditar(client, cenario, t.json()["id_transacao"]).json()["status"] == "CONCLUIDA"
+    oferta = client.get("/api/ofertas/minhas", headers=cenario["vendedor"]["headers"]).json()[0]
+    assert Decimal(oferta["quantidade_restante"]) == Decimal("30")
+    assert comprar(client, cenario, "31").status_code == 400
+
+
+def test_certificadora_inativa_nao_avalia(client, fabrica):
+    v, cert = fabrica.usuario("VENDEDOR"), fabrica.usuario("CERTIFICADORA")
+    p = client.post("/api/projetos", headers=v["headers"], json={
+        "nome": "Projeto Y", "id_certificadora": cert["id_certificadora"], "metodologias": [fabrica.metodologia()]}).json()
+    assert client.post(f"/api/projetos/{p['id_projeto']}/enviar", headers=v["headers"]).status_code == 200
+    executar("UPDATE certificadora SET status = 'INATIVA' WHERE id_certificadora = %s", cert["id_certificadora"])
+    r = client.post(f"/api/projetos/{p['id_projeto']}/certificacao", headers=cert["headers"],
+                    json={"aprovado": True, "parecer": "Ok", "quantidade_creditos": "10"})
+    assert r.status_code == 403
 
 
 def test_empresa_pendente_nao_cadastra_projeto(client, fabrica):
