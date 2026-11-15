@@ -1,3 +1,4 @@
+import threading
 import time
 from collections import defaultdict, deque
 
@@ -11,13 +12,16 @@ from app.repositories.usuarios import buscar_por_email
 
 _tentativas: dict[str, deque] = defaultdict(deque)
 _LIMITE_CHAVES = 10_000
+_trava_limpeza = threading.Lock()
 # Hash fixo para equalizar o tempo de resposta quando o e-mail não existe.
 _HASH_FICTICIO = hash_senha("senha-ficticia-para-tempo-constante")
 
 
 def _descartar_expiradas(agora: float, janela: int) -> None:
-    for chave in [c for c, fila in _tentativas.items() if not fila or agora - fila[-1] > janela]:
-        del _tentativas[chave]
+    with _trava_limpeza:
+        for chave, fila in list(_tentativas.items()):
+            if not fila or agora - fila[-1] > janela:
+                _tentativas.pop(chave, None)
 
 
 def _checar_limite(chave: str) -> None:
