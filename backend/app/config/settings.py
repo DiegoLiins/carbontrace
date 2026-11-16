@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     db_connect_timeout: int = 10
 
     log_level: str = "INFO"
+    # "texto" (legível) ou "json" (estruturado); vazio = json em produção, texto nos demais ambientes.
+    log_format: str = ""
 
     jwt_algorithm: str = "HS256"
     jwt_expiration_minutes: int = 60
@@ -83,6 +85,10 @@ class Settings(BaseSettings):
             database=self.database_name,
             query={"charset": "utf8mb4"},
         )
+
+    @property
+    def formato_log(self) -> str:
+        return self.log_format or ("json" if self.app_env == "production" else "texto")
 
     @property
     def cors_origins_list(self) -> list[str]:

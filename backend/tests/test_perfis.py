@@ -53,6 +53,7 @@ MATRIZ = [
     ("GET", "/api/ledger", None, {ADM, AUD}),
     ("POST", "/api/ledger/verificar", None, {ADM, AUD}),
     ("GET", "/api/ledger/auditorias", None, {ADM, AUD}),
+    ("GET", "/api/monitoramento", None, {ADM}),
     ("GET", "/api/logs", None, {ADM, AUD}),
     ("POST", "/api/transacoes/compras", {"id_oferta": "{oid}", "quantidade": "1", "preco_esperado": "50.00"}, {COM, VEN}),
     ("POST", "/api/transacoes/{tid}/cancelar", None, {ADM, COM}),

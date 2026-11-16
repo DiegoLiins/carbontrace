@@ -14,6 +14,7 @@ from app.auth.security import hash_senha
 from app.config import get_settings
 from app.core.database import SessionLocal
 from app.core.logs import configurar_logs, registrar_requisicao
+from app.core.monitoramento import monitor
 from app.core.erros import ErroAplicacao, NaoAutenticado
 from app.models import Perfil, Usuario, agora_utc
 from app.repositories.usuarios import id_perfil
@@ -54,7 +55,7 @@ async def lifespan(_: FastAPI):
 
 
 settings = get_settings()
-configurar_logs(settings.log_level)
+configurar_logs(settings.log_level, settings.formato_log)
 app = FastAPI(
     title=settings.app_name,
     version="1.0.0",
@@ -117,10 +118,19 @@ async def erro_banco(_: Request, exc: DBAPIError):
         logger.error("Usuário do banco sem privilégio para a operação: %s", exc.orig)
         return JSONResponse(status_code=500, content={"detail": "Operação não permitida ao usuário da aplicação no banco", "codigo": "PERMISSAO_BANCO"})
     if exc.connection_invalidated or (isinstance(exc, OperationalError) and codigo in ERROS_CONEXAO_MYSQL):
-        logger.error("Banco de dados indisponível: %s", exc.orig)
+        monitor.falha_banco(f"{codigo}: {exc.orig}")
         return JSONResponse(status_code=503, content={"detail": "Banco de dados indisponível. Tente novamente em instantes.", "codigo": "BANCO_INDISPONIVEL"})
     logger.exception("Erro de banco de dados")
     return JSONResponse(status_code=500, content={"detail": "Erro interno ao acessar o banco de dados", "codigo": "ERRO_BANCO"})
+
+
+@app.exception_handler(Exception)
+async def erro_inesperado(request: Request, _: Exception):
+    """Erro não previsto: resposta JSON sem detalhes; o detalhe completo fica no log com o mesmo id."""
+    id_req = getattr(request.state, "id_requisicao", None)
+    return JSONResponse(status_code=500, content={"detail": "Erro interno. Informe o identificador ao suporte.",
+                                                  "codigo": "ERRO_INTERNO", "id_requisicao": id_req},
+                        headers={"X-Request-ID": id_req} if id_req else None)
 
 
 @app.exception_handler(PoolTimeoutError)

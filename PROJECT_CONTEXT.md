@@ -118,6 +118,8 @@ Marketplace (Prompt 10): só o perfil VENDEDOR anuncia e cancela anúncios (Comp
 
 Auditoria de HASH (Prompt 11): padrão inalterado (SHA-256 de `hash_anterior` + JSON canônico). `ledger.auditar` só lê; `verificar_cadeia` grava apenas o resumo em `log_auditoria` (`VERIFICAR_LEDGER`). Inconsistências têm código, registro, transação e esperado × encontrado. `registrado_em` é conferido contra a data da aprovação em `auditoria_transacao`. CLI: `python -m app.auditoria_hash`. Cadeia de hashes para rastreabilidade, não blockchain distribuída; só transações entram no ledger (`id_transacao` obrigatório).
 
+Operação (Prompt 15): logs JSON (`LOG_FORMAT`), erro inesperado → 500 `ERRO_INTERNO` com `id_requisicao`, `X-Response-Time`, métricas em memória por rota em `GET /api/monitoramento` (Administrador), queda/volta do banco detectadas (`app/core/monitoramento.py`), `GET /api/health/pronto` (503 sem banco) e `python -m app.verificar_restauracao`. Detalhes em `docs/OPERACAO_MONITORAMENTO.md`. OCI fora do escopo.
+
 Visibilidade de projetos: Administrador e Auditor veem todos; Vendedor/Comprador veem os da própria empresa e os `APROVADO`/`SUSPENSO`; Certificadora vê os designados e os `APROVADO`/`SUSPENSO` (detalhe em `docs/AUTENTICACAO_PERMISSOES.md`).
 | Auditoria: validação de créditos (saldo bloqueado até a decisão), transações pendentes e histórico de validações | `/auditoria` | Administrador (consulta), Auditor |
 | Histórico de integridade (ledger SHA-256) | `/integridade` | Administrador, Auditor |
