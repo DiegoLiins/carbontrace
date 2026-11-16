@@ -96,6 +96,8 @@ CASOS = {
                          {(0, "INICIO_DA_CADEIA"), (0, "HASH_DIVERGENTE")}),
     "formato": ("UPDATE historico_ledger SET hash_atual = UPPER(hash_atual) WHERE id_historico = %s", 1,
                 {(1, "FORMATO_HASH"), (1, "HASH_DIVERGENTE"), (2, "ENCADEAMENTO_QUEBRADO")}),
+    "metadados_invalidos": ("UPDATE historico_ledger SET dados_registro = JSON_SET(dados_registro, '$.id_usuario', 'abc', "
+                            "'$.tipo', 99) WHERE id_historico = %s", 1, {(1, "HASH_DIVERGENTE"), (1, "DADOS_DIVERGENTES")}),
     "data": ("UPDATE historico_ledger SET registrado_em = registrado_em + INTERVAL 1 DAY WHERE id_historico = %s", 1,
              {(1, "DATA_DIVERGENTE"), (2, "DATA_FORA_DE_ORDEM")}),
     "registro_apagado": ("DELETE FROM historico_ledger WHERE id_historico = %s", 1,

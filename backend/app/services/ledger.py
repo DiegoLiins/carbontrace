@@ -123,10 +123,20 @@ def _verificar_elo(db: Session, elo: HistoricoLedger, anterior: HistoricoLedger 
 
 
 def _evento(elo: HistoricoLedger, achados: list[dict]) -> dict:
+    """Campos do evento para o relatório. O JSON pode ter sido adulterado: valores de tipo inesperado viram None."""
     dados = elo.dados_registro if isinstance(elo.dados_registro, dict) else {}
-    return {"id_historico": elo.id_historico, "id_transacao": elo.id_transacao, "tipo": dados.get("tipo"),
-            "id_usuario": dados.get("id_usuario"), "id_auditor": dados.get("id_auditor"),
-            "data_transacao": dados.get("data_transacao"), "registrado_em": elo.registrado_em,
+
+    def inteiro(chave):
+        v = dados.get(chave)
+        return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+    def texto(chave):
+        v = dados.get(chave)
+        return v if isinstance(v, str) else None
+
+    return {"id_historico": elo.id_historico, "id_transacao": elo.id_transacao, "tipo": texto("tipo"),
+            "id_usuario": inteiro("id_usuario"), "id_auditor": inteiro("id_auditor"),
+            "data_transacao": texto("data_transacao"), "registrado_em": elo.registrado_em,
             "hash_anterior": elo.hash_anterior, "hash_atual": elo.hash_atual,
             "integro": not achados, "codigos": sorted({a["codigo"] for a in achados})}
 
