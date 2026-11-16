@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     database_name: str = "carbontrace"
     database_user: str = "carbontrace"
     database_password: str = DATABASE_PASSWORD_PADRAO
+    # Certificado da autoridade do MySQL (conteúdo PEM ou caminho do arquivo). Preenchido = conexão TLS verificada.
+    database_ssl_ca: str = ""
 
     # Pool de conexões (SQLAlchemy QueuePool)
     db_pool_size: int = 5

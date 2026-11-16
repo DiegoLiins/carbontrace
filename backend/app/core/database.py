@@ -1,3 +1,5 @@
+import os
+import ssl
 import time
 from collections.abc import Generator
 
@@ -13,8 +15,22 @@ class Base(DeclarativeBase):
     pass
 
 
+def _contexto_tls(ca: str) -> ssl.SSLContext | None:
+    if not ca:
+        return None
+    if "BEGIN CERTIFICATE" in ca:
+        return ssl.create_default_context(cadata=ca.replace("\\n", "\n"))
+    if os.path.isfile(ca):
+        return ssl.create_default_context(cafile=ca)
+    raise ValueError("DATABASE_SSL_CA deve ser o conteúdo PEM ou o caminho do certificado")
+
+
 def criar_engine() -> Engine:
     s = get_settings()
+    args: dict = {"connect_timeout": s.db_connect_timeout}
+    tls = _contexto_tls(s.database_ssl_ca)
+    if tls:
+        args["ssl"] = tls
     return create_engine(
         s.database_url,
         pool_size=s.db_pool_size,
@@ -22,7 +38,7 @@ def criar_engine() -> Engine:
         pool_timeout=s.db_pool_timeout,
         pool_recycle=s.db_pool_recycle,
         pool_pre_ping=True,
-        connect_args={"connect_timeout": s.db_connect_timeout},
+        connect_args=args,
     )
 
 

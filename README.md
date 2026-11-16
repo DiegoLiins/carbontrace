@@ -54,7 +54,7 @@ cp .env.example .env      # preencha os valores (o .env é ignorado pelo Git)
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_TIMEOUT` / `DB_POOL_RECYCLE` / `DB_CONNECT_TIMEOUT` | Pool de conexões (padrões 5 / 10 / 30 s / 1800 s / 10 s) |
 | `LOG_LEVEL` | Nível dos logs da API (`INFO`) |
 | `CORS_ORIGINS`, `JWT_EXPIRATION_MINUTES`, `ADMIN_EMAIL`, `ADMIN_SENHA`, `MYSQL_ROOT_PASSWORD` | Opcionais (ver comentários no `.env.example`) |
-| `VITE_API_URL`, `VITE_MODO_DEMONSTRACAO` | Frontend (build): URL da API (padrão `/api`) e aviso de dados fictícios (padrão ativo; `false` desativa). Com a API em outra origem, inclua essa origem no `connect-src` da CSP em `frontend/nginx.conf` |
+| `VITE_API_URL`, `VITE_MODO_DEMONSTRACAO` | Frontend (build): URL da API (padrão `/api`) e avisos de ambiente de demonstração (padrão desligado; `true` ativa). Com a API em outra origem, inclua essa origem no `connect-src` da CSP em `frontend/nginx.conf` |
 
 O backend lê as variáveis do ambiente ou do arquivo `.env` (na raiz ou em `backend/`).
 
