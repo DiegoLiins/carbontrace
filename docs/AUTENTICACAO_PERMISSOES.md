@@ -54,8 +54,8 @@ Legenda: ✔ permitido, — negado (403). Sem token, todas as rotas abaixo respo
 | Carteiras | `GET /creditos/{id}/carteiras`, `/empresas/{id}/carteira` | ✔ | — | — | ✔ | — |
 | Carteiras | `GET /carteira`, `/ofertas/minhas` | — | ✔ | ✔ | — | — |
 | Créditos | `POST /creditos/{id}/cancelar` | ✔ | — | — | — | — |
-| Anúncios | `POST /ofertas` (só quem tem o crédito em carteira) | — | ✔ | ✔ | — | — |
-| Anúncios | `POST /ofertas/{id}/cancelar` (dono do anúncio) | ✔ | ✔ | ✔ | — | — |
+| Anúncios | `POST /ofertas` (só quem tem o crédito validado em carteira) | — | ✔ | — | — | — |
+| Anúncios | `POST /ofertas/{id}/cancelar` (dono do anúncio) | ✔ | ✔ | — | — | — |
 | Projetos | `POST /projetos` | — | ✔ | — | — | — |
 | Projetos | `GET /projetos/{id}/historico` (linha do tempo a partir do `log_auditoria`) | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Projetos | `GET /projetos/{id}/responsaveis`, troca de `id_usuario_responsavel` no `PATCH` (empresa responsável) | ✔ | ✔ | — | — | — |

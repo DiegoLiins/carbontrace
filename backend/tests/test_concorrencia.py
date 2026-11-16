@@ -17,16 +17,20 @@ def test_duas_aprovacoes_simultaneas_da_mesma_transacao(client, cenario):
 
 
 def test_aprovacoes_concorrentes_nao_vendem_alem_do_anuncio(client, cenario, fabrica):
-    """Três compras de 25 sobre um anúncio de 60: só duas podem ser concluídas."""
+    """Três pedidos de 20 sobre um anúncio de 60; o vendedor transfere 60 antes da auditoria e o anúncio cai para 40."""
     compradores = [fabrica.usuario("COMPRADOR") for _ in range(3)]
-    ids = [comprar(client, cenario, "25", comprador=c).json()["id_transacao"] for c in compradores]
+    ids = [comprar(client, cenario, "20", comprador=c).json()["id_transacao"] for c in compradores]
+    tr = client.post("/api/transacoes/transferencias", headers=cenario["vendedor"]["headers"], json={
+        "id_credito": cenario["credito"]["id_credito"], "id_empresa_destino": fabrica.empresa(), "quantidade": "60"})
+    assert tr.status_code == 201, tr.text
+    assert auditar(client, cenario, tr.json()["id_transacao"]).status_code == 200
     with ThreadPoolExecutor(max_workers=3) as ex:
         respostas = list(ex.map(lambda i: auditar(client, cenario, i), ids))
     assert sorted(r.status_code for r in respostas) == [200, 200, 409], [r.text for r in respostas]
     oferta = client.get("/api/ofertas/minhas", headers=cenario["vendedor"]["headers"]).json()[0]
-    assert Decimal(oferta["quantidade_restante"]) == Decimal("10")
+    assert Decimal(oferta["quantidade_restante"]) == Decimal("0") and oferta["status"] == "ENCERRADA"
     carteira = client.get("/api/carteira", headers=cenario["vendedor"]["headers"]).json()[0]
-    assert Decimal(carteira["quantidade_disponivel"]) == Decimal("50")
+    assert Decimal(carteira["quantidade_disponivel"]) == Decimal("0")
     falhou = next(r for r in respostas if r.status_code == 409)
     assert falhou.json()["codigo"] == "SALDO_INSUFICIENTE"
 

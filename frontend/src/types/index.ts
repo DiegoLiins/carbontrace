@@ -77,7 +77,8 @@ export interface Carteira {
 }
 export interface Oferta {
   id_oferta: number; id_empresa: number; empresa: EmpresaResumo; credito: Credito; quantidade_ofertada: Decimal
-  quantidade_restante: Decimal; preco_tco2e: Decimal; status: StatusOferta; criado_em: string
+  quantidade_restante: Decimal; quantidade_em_pedidos: Decimal; quantidade_livre: Decimal | null; preco_tco2e: Decimal
+  status: StatusOferta; criado_em: string
 }
 
 export interface ItemTransacao { id_credito: number; quantidade: Decimal; preco_unitario: Decimal | null; credito: { id_credito: number; codigo_rastreabilidade: string; id_projeto: number } }

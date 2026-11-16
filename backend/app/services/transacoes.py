@@ -47,16 +47,26 @@ def listar(db: Session, usuario: Usuario, status: str | None = None, papel: str 
 def comprar(db: Session, dados, usuario: Usuario, ip: str | None = None) -> Transacao:
     """Cria a compra PENDENTE a partir de um anúncio. O saldo só muda na aprovação do auditor."""
     empresa = exigir_empresa_ativa(usuario)
-    oferta = obter(db, Oferta, dados.id_oferta, "Oferta não encontrada")
+    # Encerra o snapshot (REPEATABLE READ): a trava no anúncio serializa pedidos simultâneos e a leitura
+    # seguinte já enxerga os pedidos confirmados por quem segurava a trava.
+    db.commit()
+    oferta = obter(db, Oferta, dados.id_oferta, "Oferta não encontrada", bloquear=True)
     if oferta.status != StatusOferta.ATIVA.value:
         raise Conflito("Oferta não está mais ativa", "OFERTA_INDISPONIVEL")
     if oferta.id_empresa == empresa.id_empresa:
         raise RegraViolada("A empresa não pode comprar o próprio anúncio")
     if oferta.preco_tco2e != dados.preco_esperado:
         raise Conflito("O preço do anúncio foi alterado. Confira o novo valor.", "PRECO_ALTERADO")
-    if dados.quantidade > oferta.quantidade_restante:
-        raise RegraViolada("Quantidade maior que a disponível no anúncio", "SALDO_INSUFICIENTE")
     validacao.exigir_validado(db, svc_creditos.obter_credito(db, oferta.id_credito))
+    duplicado = db.scalar(select(Transacao.id_transacao).where(
+        Transacao.id_oferta == oferta.id_oferta, Transacao.id_empresa_destino == empresa.id_empresa,
+        Transacao.status == StatusTransacao.PENDENTE.value).limit(1))
+    if duplicado is not None:
+        raise Conflito(f"A empresa já tem o pedido #{duplicado} pendente para este anúncio", "PEDIDO_DUPLICADO")
+    pedido = svc_creditos.pedidos_pendentes(db, [oferta.id_oferta]).get(oferta.id_oferta, Decimal("0"))
+    if dados.quantidade > oferta.quantidade_restante - pedido:
+        raise RegraViolada("Quantidade maior que a disponível no anúncio, descontados os pedidos pendentes",
+                           "SALDO_INSUFICIENTE")
     t = Transacao(id_empresa_origem=oferta.id_empresa, id_empresa_destino=empresa.id_empresa,
                   id_usuario=usuario.id_usuario, id_oferta=oferta.id_oferta, tipo=TipoTransacao.COMPRA_VENDA.value,
                   status=StatusTransacao.PENDENTE.value, data_transacao=agora_utc())

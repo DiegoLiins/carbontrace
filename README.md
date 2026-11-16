@@ -113,9 +113,9 @@ Situação no **ambiente local** com o schema oficial (`database/oficial/01` + `
 | RF01 Usuários e perfis | Implementado | 5 perfis oficiais; autocadastro Vendedor/Comprador com empresa `PENDENTE`; `/api/usuarios` (Administrador); JWT + RBAC; logout no servidor ([matriz](docs/AUTENTICACAO_PERMISSOES.md)) | `test_auth_seguranca.py`, `test_perfis.py` |
 | RF02 Projetos | Implementado | `/api/projetos` por empresa, metodologias, envio à certificadora, suspensão, visibilidade por perfil, troca de responsável e histórico | `test_fluxo.py`, `test_projetos.py` |
 | RF03 Emissão de créditos | Implementado | Crédito emitido na certificação do projeto ou na aprovação de monitoramento, com saldo bloqueado até a validação do Auditor | `test_fluxo.py`, `test_validacao.py`, `test_creditos.py` |
-| RF04 Compra, venda e transferência | Implementado | `/api/ofertas` (preço por tCO₂e), `/api/transacoes/compras`, `/transferencias` | `test_fluxo.py` |
+| RF04 Compra, venda e transferência | Implementado | `/api/ofertas` (preço por tCO₂e), `/api/transacoes/compras`, `/transferencias` | `test_fluxo.py`, `test_marketplace.py` |
 | RF05 Validação/auditoria | Implementado | Certificadora decide projetos/monitoramentos; Auditor valida créditos (com justificativa, histórico imutável) e aprova/reprova transações pendentes | `test_fluxo.py`, `test_validacao.py` |
-| RF06 Venda única | Implementado | Saldo movido só na conclusão, com `SELECT … FOR UPDATE` em transação, carteiras, créditos e oferta | `test_concorrencia.py` |
+| RF06 Venda única | Implementado | Saldo movido só na conclusão, com `SELECT … FOR UPDATE` em transação, carteiras, créditos e oferta | `test_concorrencia.py`, `test_marketplace.py` |
 | RF07 Auditoria de HASH | Implementado | SHA-256 encadeado em `historico_ledger`; `/api/ledger/verificar` | `test_imutabilidade_hash.py` |
 | RF08 Relatórios de CO₂ | Implementado; premissas em [docs/criterios-co2.md](docs/criterios-co2.md) | `GET /api/relatorios/co2` e `/co2.csv` | `test_fluxo.py` |
 | RF09 Dashboard | Implementado | `GET /api/dashboard` + tela com Recharts | `test_fluxo.py` |

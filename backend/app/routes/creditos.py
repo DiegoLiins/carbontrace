@@ -77,13 +77,13 @@ def minhas_ofertas(db: Session = Depends(get_db), usuario: Usuario = Depends(emp
     return svc.listar_ofertas(db, False, usuario.id_empresa)
 
 
-@router.post("/ofertas", response_model=OfertaOut, status_code=status.HTTP_201_CREATED, summary="Anunciar parte do saldo")
-def criar_oferta(dados: OfertaCriacao, db: Session = Depends(get_db), usuario: Usuario = Depends(empresas)):
+@router.post("/ofertas", response_model=OfertaOut, status_code=status.HTTP_201_CREATED, summary="Anunciar parte do saldo (Vendedor)")
+def criar_oferta(dados: OfertaCriacao, db: Session = Depends(get_db), usuario: Usuario = Depends(exigir_perfis(Perfil.VENDEDOR))):
     exigir_empresa_ativa(usuario)
     return svc.criar_oferta(db, dados, usuario)
 
 
 @router.post("/ofertas/{id_oferta}/cancelar", response_model=OfertaOut, summary="Cancelar anúncio")
 def cancelar_oferta(id_oferta: int, db: Session = Depends(get_db),
-                    usuario: Usuario = Depends(exigir_perfis(Perfil.ADMINISTRADOR, Perfil.VENDEDOR, Perfil.COMPRADOR))):
+                    usuario: Usuario = Depends(exigir_perfis(Perfil.ADMINISTRADOR, Perfil.VENDEDOR))):
     return svc.cancelar_oferta(db, id_oferta, usuario)

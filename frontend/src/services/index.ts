@@ -78,7 +78,7 @@ export const creditosService = {
 }
 
 export const transacoesService = {
-  listar: (status?: string) => api.get<Transacao[]>(`/transacoes${qs({ status })}`),
+  listar: (status?: string, papel?: 'compras' | 'vendas') => api.get<Transacao[]>(`/transacoes${qs({ status, papel })}`),
   obter: (id: number) => api.get<Transacao>(`/transacoes/${id}`),
   comprar: (dados: { id_oferta: number; quantidade: string; preco_esperado: string }) => api.post<Transacao>('/transacoes/compras', dados),
   transferir: (dados: { id_credito: number; id_empresa_destino: number; quantidade: string; descricao?: string }) =>

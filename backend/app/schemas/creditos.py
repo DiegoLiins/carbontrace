@@ -47,6 +47,8 @@ class OfertaOut(ORMModel):
     credito: CreditoOut
     quantidade_ofertada: Decimal
     quantidade_restante: Decimal
+    quantidade_em_pedidos: Decimal = Decimal("0")
+    quantidade_livre: Decimal | None = None
     preco_tco2e: Decimal
     status: str
     criado_em: datetime

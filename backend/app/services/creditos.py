@@ -76,15 +76,36 @@ def cancelar(db: Session, id_credito: int, admin: Usuario) -> Credito:
 
 # Ofertas ----------------------------------------------------------------------
 
+def pedidos_pendentes(db: Session, ids_oferta: list[int]) -> dict[int, Decimal]:
+    """Quantidade já pedida em compras PENDENTES de cada anúncio."""
+    if not ids_oferta:
+        return {}
+    linhas = db.execute(select(Transacao.id_oferta, func.sum(ItemTransacao.quantidade))
+                        .join(ItemTransacao, ItemTransacao.id_transacao == Transacao.id_transacao)
+                        .where(Transacao.id_oferta.in_(ids_oferta), Transacao.status == StatusTransacao.PENDENTE.value)
+                        .group_by(Transacao.id_oferta)).all()
+    return {i: Decimal(q) for i, q in linhas}
+
+
 def listar_ofertas(db: Session, ativas: bool = True, id_empresa: int | None = None, id_credito: int | None = None) -> list[Oferta]:
+    from app.services import validacao
+
     consulta = select(Oferta).order_by(Oferta.id_oferta.desc())
     if ativas:
-        consulta = consulta.where(Oferta.status == StatusOferta.ATIVA.value)
+        # Marketplace: só anúncios ativos de créditos validados pelo Auditor.
+        consulta = consulta.join(Credito, Credito.id_credito == Oferta.id_credito).where(
+            Oferta.status == StatusOferta.ATIVA.value, validacao.filtro_situacao(validacao.VALIDADO))
     if id_empresa:
         consulta = consulta.where(Oferta.id_empresa == id_empresa)
     if id_credito:
         consulta = consulta.where(Oferta.id_credito == id_credito)
-    return list(db.execute(consulta).unique().scalars().all())
+    ofertas = list(db.execute(consulta).unique().scalars().all())
+    pendentes = pedidos_pendentes(db, [o.id_oferta for o in ofertas])
+    for o in ofertas:
+        o.quantidade_em_pedidos = pendentes.get(o.id_oferta, Decimal("0"))
+        o.quantidade_livre = max(o.quantidade_restante - o.quantidade_em_pedidos, Decimal("0"))
+    validacao.anotar(db, list({o.credito.id_credito: o.credito for o in ofertas}.values()))
+    return ofertas
 
 
 def ofertas_ativas(db: Session, id_empresa: int, id_credito: int) -> list[Oferta]:
@@ -104,6 +125,8 @@ def quantidade_em_ofertas(db: Session, id_empresa: int, id_credito: int, exceto:
 
 
 def criar_oferta(db: Session, dados, usuario: Usuario) -> Oferta:
+    if usuario.perfil != Perfil.VENDEDOR.value:
+        raise AcessoNegado("Somente o perfil Vendedor pode anunciar créditos")
     empresa = exigir_empresa_ativa(usuario)
     credito = obter_credito(db, dados.id_credito)
     if credito.status == StatusCredito.CANCELADO.value:
