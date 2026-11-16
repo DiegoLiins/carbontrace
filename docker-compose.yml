@@ -48,6 +48,7 @@ services:
       DB_POOL_RECYCLE: ${DB_POOL_RECYCLE:-1800}
       DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-10}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-}
     depends_on:
       mysql:
         condition: service_healthy
