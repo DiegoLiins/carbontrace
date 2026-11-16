@@ -104,6 +104,8 @@ def criar_oferta(db: Session, dados, usuario: Usuario) -> Oferta:
     ).with_for_update(of=CarteiraCredito).execution_options(populate_existing=True)).unique().scalar_one_or_none()
     if cart is None:
         raise AcessoNegado("A empresa não possui este crédito em carteira")
+    if cart.quantidade_bloqueada > 0:
+        raise RegraViolada("Crédito aguardando validação do auditor", "CREDITO_NAO_VALIDADO")
     anunciado = sum((o.quantidade_restante for o in ofertas_ativas(db, empresa.id_empresa, dados.id_credito)), Decimal("0"))
     if anunciado + dados.quantidade > cart.quantidade_disponivel:
         raise RegraViolada("Quantidade maior que o saldo disponível fora de outros anúncios", "SALDO_INSUFICIENTE")

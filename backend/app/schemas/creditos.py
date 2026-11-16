@@ -1,11 +1,14 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.base import ORMModel, Preco, Quantidade
 from app.schemas.organizacoes import EmpresaResumo
 from app.schemas.projetos import ProjetoResumo
+from app.schemas.usuarios import UsuarioResumo
 
 
 class CreditoOut(ORMModel):
@@ -17,6 +20,7 @@ class CreditoOut(ORMModel):
     origem_emissao: str
     data_emissao: date
     status: str
+    validacao: Literal["PENDENTE", "APROVADO", "REPROVADO"] | None = None
     projeto: ProjetoResumo
 
 
@@ -45,3 +49,25 @@ class OfertaOut(ORMModel):
     preco_tco2e: Decimal
     status: str
     criado_em: datetime
+
+
+class ValidacaoEntrada(BaseModel):
+    aprovado: bool
+    justificativa: str = Field(min_length=10, max_length=2000)
+
+    @field_validator("justificativa")
+    @classmethod
+    def _sem_espacos(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 10:
+            raise ValueError("A justificativa deve ter pelo menos 10 caracteres")
+        return v
+
+
+class ValidacaoOut(ORMModel):
+    id_log: int
+    acao: str
+    id_registro_afetado: str | None = None
+    detalhes: dict | None = None
+    data_hora: datetime
+    usuario: UsuarioResumo | None = None

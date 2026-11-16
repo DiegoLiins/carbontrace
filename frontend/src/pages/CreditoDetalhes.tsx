@@ -4,7 +4,7 @@ import { Alert, Button, Card, Carregando, Dados, Field, Modal, PageHeader, Statu
 import { useAcao } from '../hooks/useAcao'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
-import { creditosService, organizacoesService, transacoesService } from '../services'
+import { creditosService, organizacoesService, transacoesService, validacaoService } from '../services'
 import { data, dataHora, moeda, status, toneladas } from '../utils/format'
 
 export default function CreditoDetalhes() {
@@ -14,6 +14,7 @@ export default function CreditoDetalhes() {
   const c = useApi(`c${id}`, () => creditosService.obter(id))
   const ofertas = useApi(`o${id}`, () => creditosService.ofertas(id))
   const carteira = useApi(usuario?.id_empresa ? `cart${id}` : null, creditosService.carteira)
+  const validacoes = useApi(`v${id}`, () => validacaoService.doCredito(id))
   const empresas = useApi(tem('VENDEDOR', 'COMPRADOR') ? 'empresas' : null, organizacoesService.empresasAtivas)
   const [modal, setModal] = useState<'oferta' | 'transf' | null>(null)
   const [f, setF] = useState<Record<string, string>>({})
@@ -40,7 +41,7 @@ export default function CreditoDetalhes() {
 
   return (
     <>
-      <PageHeader titulo={<span className="font-mono">{cred.codigo_rastreabilidade}</span>} etiqueta={<StatusBadge valor={cred.status} />}
+      <PageHeader titulo={<span className="font-mono">{cred.codigo_rastreabilidade}</span>} etiqueta={<StatusBadge valor={cred.validacao === 'PENDENTE' ? 'PENDENTE_VALIDACAO' : cred.status} />}
         voltar={{ to: '/creditos', label: 'Créditos' }}
         acoes={temSaldo && tem('VENDEDOR', 'COMPRADOR') && (
           <>
@@ -63,6 +64,21 @@ export default function CreditoDetalhes() {
           <Button variant="danger" className="mt-4" onClick={async () => { if (await acao.executar(() => creditosService.cancelar(id))) recarregar() }}>Cancelar crédito</Button>
         )}
       </Card>
+      {cred.validacao === 'PENDENTE' && (
+        <div className="mb-4"><Alert tipo="aviso">Saldo bloqueado: este crédito só pode ser anunciado ou transferido depois da validação do auditor.</Alert></div>
+      )}
+      {!!validacoes.dados?.length && (
+        <Card title="Validação do auditor" className="mb-6">
+          <ul className="space-y-3">
+            {validacoes.dados.map((v) => (
+              <li key={v.id_log} className="text-sm">
+                <StatusBadge valor={v.detalhes?.decisao ?? v.acao} /> <span className="text-slate-500">{dataHora(v.data_hora)} · {v.usuario?.nome ?? '—'}</span>
+                <p className="mt-1 text-slate-700">{v.detalhes?.justificativa}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card title="Anúncios deste crédito">
         {!ofertas.dados?.length ? <Vazio>Nenhum anúncio ativo.</Vazio> : (
           <Tabela colunas={['Vendedor', 'Restante', 'Preço por tCO₂e', 'Publicado em', '']}>

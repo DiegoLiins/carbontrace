@@ -65,6 +65,9 @@ Legenda: ✔ permitido, — negado (403). Sem token, todas as rotas abaixo respo
 | Transações | `POST /transacoes/compras`, `/transferencias` | — | ✔ | ✔ | — | — |
 | Transações | `POST /transacoes/{id}/cancelar` (quem pediu) | ✔ | ✔ | ✔ | — | — |
 | Auditoria | `POST /transacoes/{id}/auditoria` | — | — | — | ✔ | — |
+| Validação de créditos (decidir) | `POST /creditos/{id}/validacao` | — | — | — | ✔ | — |
+| Validação de créditos (consultar) | `GET /validacoes/pendentes`, `GET /validacoes` | ✔ | — | — | ✔ | — |
+| Decisões de um crédito | `GET /creditos/{id}/validacoes` | ✔ | empresa emissora | empresa emissora | ✔ | — |
 | Ledger e logs | `GET /ledger`, `POST /ledger/verificar`, `GET /logs` | ✔ | — | — | ✔ | — |
 | Saúde | `GET /health/banco` | ✔ | — | — | — | — |
 
@@ -95,3 +98,12 @@ Além do perfil, os serviços conferem a **posse** do registro: uma empresa só 
 ## Testes
 
 `backend/tests/test_perfis.py` percorre a matriz acima: para cada rota, os perfis negados recebem 403, os permitidos não recebem 401/403 e a chamada sem token recebe 401. Também cobre o logout e as tentativas de escalonamento. `backend/tests/test_auth_seguranca.py` cobre cadastro, política de senha, limite de tentativas e usuário desativado.
+
+
+## Validação de créditos (Prompt 08)
+
+- O crédito emitido pela certificadora nasce com todo o saldo em `carteira_credito.quantidade_bloqueada`. Saldo bloqueado não pode ser anunciado nem transferido (`CREDITO_NAO_VALIDADO`).
+- Só o perfil Auditor decide, sempre com justificativa (10 a 2000 caracteres). O Administrador apenas consulta.
+- Aprovar move o saldo para `quantidade_disponivel`. Reprovar zera o bloqueio e cancela o crédito (`status = CANCELADO`).
+- Um auditor vinculado à empresa do projeto é recusado (`CONFLITO_DE_INTERESSE`). Projeto suspenso não tem crédito aprovado (`PROJETO_NAO_APROVADO`).
+- Cada crédito recebe uma única decisão (a segunda responde 409 `VALIDACAO_ENCERRADA`). A decisão é gravada em `log_auditoria` (`APROVAR_CREDITO` / `REPROVAR_CREDITO`, com justificativa, quantidade, projeto e código de rastreabilidade); os triggers do banco impedem alterar ou apagar esse registro.

@@ -62,6 +62,9 @@ def main() -> None:
             if aprovar:
                 ok(c.post(f"/api/projetos/{p['id_projeto']}/certificacao", headers=hc,
                           json={"aprovado": True, "parecer": F + "Documentação conferida", "quantidade_creditos": aprovar}))
+                cred = ok(c.get(f"/api/creditos?id_projeto={p['id_projeto']}", headers=h))[0]
+                ok(c.post(f"/api/creditos/{cred['id_credito']}/validacao", headers=aud,
+                          json={"aprovado": True, "justificativa": F + "Evidências e medições conferidas"}))
             return p["id_projeto"]
 
         serra = projeto(v1, {"nome": "Reflorestamento Serra do Mar", "tipo": "REFLORESTAMENTO", "localizacao": "Ubatuba - SP",

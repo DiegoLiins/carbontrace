@@ -55,6 +55,9 @@ MATRIZ = [
     ("POST", "/api/transacoes/{tid}/cancelar", None, {ADM, COM}),
     ("POST", "/api/transacoes/{tid}/auditoria", {"resultado": "APROVADA", "parecer": "Conferido"}, {AUD}),
     ("GET", "/api/health/banco", None, {ADM}),
+    ("GET", "/api/validacoes/pendentes", None, {ADM, AUD}),
+    ("GET", "/api/validacoes", None, {ADM, AUD}),
+    ("POST", "/api/creditos/{cid}/validacao", {"aprovado": True, "justificativa": "Conferido em campo"}, {AUD}),
 ]
 
 

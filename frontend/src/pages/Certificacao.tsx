@@ -32,7 +32,7 @@ export default function Certificacao() {
 
   return (
     <>
-      <PageHeader titulo="Certificação" subtitulo="Projetos e monitoramentos designados à sua certificadora. A aprovação emite o lote de crédito para a empresa dona do projeto." />
+      <PageHeader titulo="Certificação" subtitulo="Projetos e monitoramentos designados à sua certificadora. A aprovação emite o lote de crédito para a empresa dona do projeto, com o saldo bloqueado até a validação do auditor." />
       {ok && <div className="mb-4"><Alert tipo="sucesso">{ok}</Alert></div>}
       <Card title="Projetos aguardando certificação" className="mb-6">
         {projetos.carregando ? <Carregando /> : !projetos.dados?.length ? <Vazio icone="check">Nenhum projeto aguardando.</Vazio> : (

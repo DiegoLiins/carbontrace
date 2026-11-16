@@ -110,8 +110,10 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 | Histórico de transações | `/transacoes` | todos (escopo definido pelo backend) |
 | Certificação de projetos e monitoramentos | `/certificacao` | Certificadora |
 
+Validação de créditos (Prompt 08): crédito nasce com saldo em `carteira_credito.quantidade_bloqueada`; só o Auditor aprova (libera) ou reprova (cancela), com justificativa gravada em `log_auditoria` (imutável por trigger). Sem mudança de schema.
+
 Visibilidade de projetos: Administrador e Auditor veem todos; Vendedor/Comprador veem os da própria empresa e os `APROVADO`/`SUSPENSO`; Certificadora vê os designados e os `APROVADO`/`SUSPENSO` (detalhe em `docs/AUTENTICACAO_PERMISSOES.md`).
-| Auditoria de transações pendentes | `/auditoria` | Administrador, Auditor |
+| Auditoria: validação de créditos (saldo bloqueado até a decisão), transações pendentes e histórico de validações | `/auditoria` | Administrador (consulta), Auditor |
 | Histórico de integridade (ledger SHA-256) | `/integridade` | Administrador, Auditor |
 | Relatórios ambientais | `/relatorios` | todos |
 | Empresas | `/empresas` | Administrador |

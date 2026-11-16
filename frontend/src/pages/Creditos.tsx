@@ -17,12 +17,13 @@ export default function Creditos() {
         <Card title="Carteira da empresa" subtitle={usuario?.empresa?.razao_social} className="mb-6">
           {carteira.erro && <Alert>{carteira.erro}</Alert>}
           {carteira.carregando ? <Carregando /> : !carteira.dados?.length ? <Vazio>Sua empresa ainda não tem saldo.</Vazio> : (
-            <Tabela colunas={['Crédito', 'Projeto', 'Saldo disponível', 'Atualizado em']}>
+            <Tabela colunas={['Crédito', 'Projeto', 'Saldo disponível', 'Bloqueado (aguardando auditor)', 'Atualizado em']}>
               {carteira.dados.map((c) => (
                 <tr key={c.id_carteira_credito}>
                   <td className="td pl-5"><Link className="font-mono text-xs text-brand-700 hover:underline" to={`/creditos/${c.credito.id_credito}`}>{c.credito.codigo_rastreabilidade}</Link></td>
                   <td className="td">{c.credito.projeto.nome}</td>
                   <td className="td font-semibold">{toneladas(c.quantidade_disponivel)}</td>
+                  <td className="td">{Number(c.quantidade_bloqueada) > 0 ? toneladas(c.quantidade_bloqueada) : '—'}</td>
                   <td className="td pr-5">{data(c.atualizado_em)}</td>
                 </tr>
               ))}
@@ -41,7 +42,7 @@ export default function Creditos() {
                 <td className="td">{status(c.origem_emissao)}</td>
                 <td className="td">{toneladas(c.quantidade_tco2e)}</td>
                 <td className="td">{data(c.data_emissao)}</td>
-                <td className="td pr-5"><StatusBadge valor={c.status} /></td>
+                <td className="td pr-5"><StatusBadge valor={c.validacao === 'PENDENTE' ? 'PENDENTE_VALIDACAO' : c.status} /></td>
               </tr>
             ))}
           </Tabela>

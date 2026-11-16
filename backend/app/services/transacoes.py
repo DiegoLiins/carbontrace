@@ -79,6 +79,8 @@ def transferir(db: Session, dados, usuario: Usuario, ip: str | None = None) -> T
     credito = svc_creditos.obter_credito(db, dados.id_credito)
     cart = db.execute(select(CarteiraCredito).where(CarteiraCredito.id_empresa == empresa.id_empresa,
                                                     CarteiraCredito.id_credito == credito.id_credito)).unique().scalar_one_or_none()
+    if cart is not None and cart.quantidade_bloqueada > 0:
+        raise RegraViolada("Crédito aguardando validação do auditor", "CREDITO_NAO_VALIDADO")
     if cart is None or cart.quantidade_disponivel < dados.quantidade:
         raise RegraViolada("Saldo insuficiente na carteira", "SALDO_INSUFICIENTE")
     t = Transacao(id_empresa_origem=empresa.id_empresa, id_empresa_destino=destino.id_empresa,

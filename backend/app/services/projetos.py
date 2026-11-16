@@ -179,6 +179,7 @@ def enviar_para_certificacao(db: Session, id_projeto: int, usuario: Usuario) -> 
 
 
 def _emitir_credito(db: Session, projeto: Projeto, quantidade: Decimal, monitoramento: Monitoramento | None) -> Credito:
+    """O saldo nasce bloqueado e só fica disponível depois da validação do Auditor."""
     credito = Credito(
         id_projeto=projeto.id_projeto,
         id_monitoramento=monitoramento.id_monitoramento if monitoramento else None,
@@ -191,7 +192,7 @@ def _emitir_credito(db: Session, projeto: Projeto, quantidade: Decimal, monitora
     db.add(credito)
     db.flush()
     db.add(CarteiraCredito(id_empresa=projeto.id_empresa, id_credito=credito.id_credito,
-                           quantidade_disponivel=quantidade, quantidade_bloqueada=Decimal("0")))
+                           quantidade_disponivel=Decimal("0"), quantidade_bloqueada=quantidade))
     return credito
 
 

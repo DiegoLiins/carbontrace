@@ -1,7 +1,8 @@
 import { api, qs } from './api'
 import type {
   Carteira, Certificadora, Credito, Dashboard, EloLedger, Empresa, EventoProjeto, Evidencia, LinhaRelatorio, Log, Metodologia, Monitoramento,
-  Oferta, Pagina, Perfil, Projeto, ProjetoEntrada, ProjetoResumo, StatusProjeto, Transacao, Usuario, UsuarioResumo, Verificacao, VerificacaoTransacao,
+  Oferta, Pagina, Perfil, Projeto, ProjetoEntrada, ProjetoResumo, StatusProjeto, Transacao, Usuario, UsuarioResumo, ValidacaoCredito, Verificacao,
+  VerificacaoTransacao,
 } from '../types'
 
 export interface RespostaLogin { access_token: string; usuario: Usuario }
@@ -87,6 +88,13 @@ export const auditoriaService = {
   verificar: () => api.post<Verificacao>('/ledger/verificar'),
   verificarTransacao: (id: number) => api.get<VerificacaoTransacao>(`/ledger/transacoes/${id}`),
   logs: (pagina = 1, acao?: string) => api.get<Pagina<Log>>(`/logs${qs({ pagina, acao })}`),
+}
+
+export const validacaoService = {
+  pendentes: () => api.get<Credito[]>('/validacoes/pendentes'),
+  decidir: (id: number, dados: { aprovado: boolean; justificativa: string }) => api.post<Credito>(`/creditos/${id}/validacao`, dados),
+  historico: (decisao?: 'APROVADO' | 'REPROVADO') => api.get<ValidacaoCredito[]>(`/validacoes${qs({ decisao })}`),
+  doCredito: (id: number) => api.get<ValidacaoCredito[]>(`/creditos/${id}/validacoes`),
 }
 
 export const relatoriosService = {

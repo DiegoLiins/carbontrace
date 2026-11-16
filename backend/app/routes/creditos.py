@@ -7,6 +7,7 @@ from app.core.erros import AcessoNegado
 from app.models import Perfil, StatusCredito, Usuario
 from app.schemas import CarteiraOut, CreditoOut, OfertaCriacao, OfertaOut
 from app.services import creditos as svc
+from app.services import validacao
 from app.services.usuarios import exigir_empresa_ativa
 
 router = APIRouter(tags=["Créditos, carteira e ofertas"])
@@ -16,12 +17,12 @@ empresas = exigir_perfis(Perfil.VENDEDOR, Perfil.COMPRADOR)
 @router.get("/creditos", response_model=list[CreditoOut], summary="Listar créditos emitidos")
 def listar(id_projeto: int | None = None, status_credito: StatusCredito | None = Query(default=None, alias="status"),
            db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)):
-    return svc.listar(db, id_projeto, status_credito.value if status_credito else None)
+    return validacao.anotar(db, svc.listar(db, id_projeto, status_credito.value if status_credito else None))
 
 
 @router.get("/creditos/{id_credito}", response_model=CreditoOut, summary="Detalhar crédito")
 def detalhar(id_credito: int, db: Session = Depends(get_db), _: Usuario = Depends(usuario_atual)):
-    return svc.obter_credito(db, id_credito)
+    return validacao.anotar(db, [svc.obter_credito(db, id_credito)])[0]
 
 
 @router.get("/creditos/{id_credito}/carteiras", response_model=list[CarteiraOut], summary="Saldos do crédito por empresa (Administrador e Auditor)")

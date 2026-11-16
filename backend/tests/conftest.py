@@ -170,8 +170,9 @@ def fabrica(client):
     return f
 
 
-def projeto_aprovado(client, vendedor: dict, certificadora: dict, id_metodologia: int, creditos: str = "100") -> tuple[dict, dict]:
-    """Fluxo RF02/RF03: cadastro → envio → aprovação pela certificadora com emissão inicial."""
+def projeto_aprovado(client, vendedor: dict, certificadora: dict, id_metodologia: int, creditos: str = "100",
+                     validar: dict | None = None) -> tuple[dict, dict]:
+    """Fluxo RF02/RF03: cadastro → envio → aprovação pela certificadora → validação do crédito pelo auditor."""
     p = client.post("/api/projetos", headers=vendedor["headers"], json={
         "nome": "Reflorestamento Mata Atlântica", "tipo": "REFLORESTAMENTO", "localizacao": "Recife - PE",
         "area_hectares": "120.50", "id_certificadora": certificadora["id_certificadora"], "metodologias": [id_metodologia],
@@ -183,6 +184,11 @@ def projeto_aprovado(client, vendedor: dict, certificadora: dict, id_metodologia
                     json={"aprovado": True, "parecer": "Conforme", "quantidade_creditos": creditos})
     assert r.status_code == 200, r.text
     credito = client.get(f"/api/creditos?id_projeto={pid}", headers=vendedor["headers"]).json()[0]
+    if validar:
+        v = client.post(f"/api/creditos/{credito['id_credito']}/validacao", headers=validar["headers"],
+                        json={"aprovado": True, "justificativa": "Evidências e medições conferidas"})
+        assert v.status_code == 200, v.text
+        credito = v.json()
     return r.json(), credito
 
 
@@ -193,7 +199,7 @@ def cenario(client, fabrica):
     comprador = fabrica.usuario("COMPRADOR")
     auditor = fabrica.usuario("AUDITOR")
     cert = fabrica.usuario("CERTIFICADORA")
-    projeto, credito = projeto_aprovado(client, vendedor, cert, fabrica.metodologia())
+    projeto, credito = projeto_aprovado(client, vendedor, cert, fabrica.metodologia(), validar=auditor)
     oferta = client.post("/api/ofertas", headers=vendedor["headers"],
                          json={"id_credito": credito["id_credito"], "quantidade": "60", "preco_tco2e": "50.00"})
     assert oferta.status_code == 201, oferta.text

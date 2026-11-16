@@ -33,6 +33,10 @@ Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql
 | POST | `/transacoes/transferencias` | Vendedor/Comprador | Transferência `PENDENTE` |
 | POST | `/transacoes/{id}/cancelar` | solicitante | Cancelar enquanto pendente |
 | POST | `/transacoes/{id}/auditoria` | Auditor | Aprovar (conclui, move saldo, grava ledger) ou reprovar (cancela) |
+| GET | `/validacoes/pendentes` | Auditor, Administrador | Créditos com saldo bloqueado aguardando validação |
+| POST | `/creditos/{id}/validacao` | Auditor | `{aprovado, justificativa}`: aprovar libera o saldo; reprovar cancela o crédito |
+| GET | `/validacoes?decisao=APROVADO\|REPROVADO` | Auditor, Administrador | Histórico de validações (a partir de `log_auditoria`) |
+| GET | `/creditos/{id}/validacoes` | Auditor, Administrador, empresa emissora | Decisões sobre um crédito |
 | GET | `/transacoes?status` · `/transacoes/{id}` | autenticado (escopo por perfil) | Listar / detalhar |
 | GET | `/ledger` · `/ledger/transacoes/{id}` | Auditor, Administrador | Elos SHA-256 / verificação de uma transação |
 | POST | `/ledger/verificar` | Auditor, Administrador | Verifica a cadeia inteira |

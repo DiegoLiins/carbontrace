@@ -49,7 +49,13 @@ export interface Evidencia {
 export interface Credito {
   id_credito: number; id_projeto: number; id_monitoramento: number | null; codigo_rastreabilidade: string
   quantidade_tco2e: Decimal; origem_emissao: 'APROVACAO_PROJETO' | 'MONITORAMENTO'; data_emissao: string; status: StatusCredito
+  validacao?: 'PENDENTE' | 'APROVADO' | 'REPROVADO' | null
   projeto: ProjetoResumo
+}
+export interface ValidacaoCredito {
+  id_log: number; acao: 'APROVAR_CREDITO' | 'REPROVAR_CREDITO'; id_registro_afetado: string | null; data_hora: string
+  detalhes: { decisao: 'APROVADO' | 'REPROVADO'; justificativa: string; quantidade_tco2e: string; id_projeto: number; codigo_rastreabilidade: string } | null
+  usuario: UsuarioResumo | null
 }
 export interface Carteira {
   id_carteira_credito: number; id_empresa: number; quantidade_disponivel: Decimal; quantidade_bloqueada: Decimal
