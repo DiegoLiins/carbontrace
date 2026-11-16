@@ -40,5 +40,7 @@ export const STATUS: Record<string, string> = {
   CANCELADA: 'Cancelada', PENDENTE: 'Pendente', CONCLUIDA: 'Concluída', INATIVA: 'Inativa', SUSPENSA: 'Suspensa',
   APROVADA: 'Aprovada', REPROVADA: 'Reprovada', COMPRA_VENDA: 'Compra e venda', TRANSFERENCIA: 'Transferência',
   APROVACAO_PROJETO: 'Aprovação do projeto', PENDENTE_VALIDACAO: 'Aguardando validação', MONITORAMENTO: 'Monitoramento', EMISSAO: 'Emissão', REDUCAO: 'Redução', REMOCAO: 'Remoção',
+  VALIDADO: 'Validado', VALIDACAO_APROVADA: 'Validação aprovada', VALIDACAO_REPROVADA: 'Validação reprovada',
+  ANUNCIO: 'Anúncio', ANUNCIO_CANCELADO: 'Anúncio retirado', CANCELAMENTO: 'Cancelamento',
 }
 export const status = (s: string) => STATUS[s] ?? s

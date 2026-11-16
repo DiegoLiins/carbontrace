@@ -21,6 +21,7 @@ class CreditoOut(ORMModel):
     data_emissao: date
     status: str
     validacao: Literal["PENDENTE", "APROVADO", "REPROVADO"] | None = None
+    situacao: Literal["PENDENTE_VALIDACAO", "VALIDADO", "REPROVADO", "CANCELADO"] | None = None
     projeto: ProjetoResumo
 
 
@@ -71,3 +72,32 @@ class ValidacaoOut(ORMModel):
     detalhes: dict | None = None
     data_hora: datetime
     usuario: UsuarioResumo | None = None
+
+
+class ResumoCreditoOut(ORMModel):
+    id_credito: int
+    situacao: str
+    emitido: Decimal
+    disponivel: Decimal
+    bloqueado: Decimal
+    anunciado: Decimal
+    na_emissora: Decimal
+    em_outras_empresas: Decimal
+    empresas_com_saldo: int
+    disponivel_para_venda: bool
+    integro: bool
+
+
+class MovimentacaoOut(ORMModel):
+    tipo: str
+    data_hora: datetime
+    quantidade: Decimal | None = None
+    status: str | None = None
+    descricao: str | None = None
+    empresa_origem: EmpresaResumo | None = None
+    empresa_destino: EmpresaResumo | None = None
+    usuario: UsuarioResumo | None = None
+    id_transacao: int | None = None
+    id_oferta: int | None = None
+    preco_tco2e: Decimal | None = None
+    hash: str | None = None

@@ -45,7 +45,7 @@ Legenda: ✔ permitido, — negado (403). Sem token, todas as rotas abaixo respo
 | Área | Rota | ADM | VEN | COM | AUD | CER |
 |---|---|---|---|---|---|---|
 | Identidade, dashboard, relatórios | `GET /auth/me`, `/dashboard`, `/relatorios/co2` | ✔ | ✔ | ✔ | ✔ | ✔ |
-| Consultas gerais | `GET /projetos`, `/creditos`, `/ofertas`, `/certificadoras`, `/metodologias`, `/empresas/ativas` | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Consultas gerais | `GET /projetos`, `/creditos`, `/creditos/{id}/resumo`, `/creditos/{id}/movimentacoes` (transações filtradas por empresa), `/ofertas`, `/certificadoras`, `/metodologias`, `/empresas/ativas` | ✔ | ✔ | ✔ | ✔ | ✔ |
 | Usuários | `GET/POST /usuarios`, `PATCH /usuarios/{id}` | ✔ | — | — | — | — |
 | Empresas | `GET /empresas` | ✔ | — | — | ✔ | — |
 | Empresas | `POST /empresas` | ✔ | — | — | — | — |

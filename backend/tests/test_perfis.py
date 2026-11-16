@@ -35,6 +35,8 @@ MATRIZ = [
     ("PATCH", "/api/empresas/{eid_vendedor}", {"nome_fantasia": "Verde"}, {ADM, VEN}),
     ("POST", "/api/certificadoras", {"nome": "[FICTÍCIO] Cert Nova", "cnpj": "44555666000177"}, {ADM}),
     ("POST", "/api/metodologias", {"nome": "VM9999", "versao": "1.0"}, {ADM}),
+    ("GET", "/api/creditos/{cid}/resumo", None, TODOS),
+    ("GET", "/api/creditos/{cid}/movimentacoes", None, TODOS),
     ("GET", "/api/creditos/{cid}/carteiras", None, {ADM, AUD}),
     ("POST", "/api/creditos/{cid}/cancelar", None, {ADM}),
     ("GET", "/api/empresas/{eid_vendedor}/carteira", None, {ADM, AUD}),

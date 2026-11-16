@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Card, Carregando, PageHeader, StatusBadge, Tabela, Vazio } from '../components/ui'
 import { useApi } from '../hooks/useApi'
@@ -9,7 +10,11 @@ export default function Creditos() {
   const { usuario } = useAuth()
   const comEmpresa = !!usuario?.id_empresa
   const carteira = useApi(comEmpresa ? 'carteira' : null, creditosService.carteira)
-  const creditos = useApi('creditos', () => creditosService.listar())
+  const [origem, setOrigem] = useState('')
+  const [situacao, setSituacao] = useState('')
+  const [disponiveis, setDisponiveis] = useState(false)
+  const filtros = { origem, situacao, disponiveis: disponiveis || undefined }
+  const creditos = useApi(`creditos-${origem}-${situacao}-${disponiveis}`, () => creditosService.listar(filtros))
   return (
     <>
       <PageHeader titulo="Créditos e carteira" subtitulo="Cada crédito é um lote emitido para um projeto, medido em tCO₂e. A carteira mostra o saldo da sua empresa em cada lote." />
@@ -31,10 +36,23 @@ export default function Creditos() {
           )}
         </Card>
       )}
-      <Card title="Créditos emitidos">
+      <Card title="Créditos emitidos" subtitle="Só créditos validados pelo auditor, não cancelados e com saldo livre podem ser comercializados.">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <select className="input max-w-xs" aria-label="Origem" value={origem} onChange={(e) => setOrigem(e.target.value)}>
+            <option value="">Todas as origens</option>
+            {['APROVACAO_PROJETO', 'MONITORAMENTO'].map((o) => <option key={o} value={o}>{status(o)}</option>)}
+          </select>
+          <select className="input max-w-xs" aria-label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)}>
+            <option value="">Todas as situações</option>
+            {['PENDENTE_VALIDACAO', 'VALIDADO', 'REPROVADO', 'CANCELADO'].map((s) => <option key={s} value={s}>{status(s)}</option>)}
+          </select>
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={disponiveis} onChange={(e) => setDisponiveis(e.target.checked)} /> Só disponíveis para venda
+          </label>
+        </div>
         {creditos.erro && <Alert>{creditos.erro}</Alert>}
-        {creditos.carregando ? <Carregando /> : !creditos.dados?.length ? <Vazio>Nenhum crédito emitido.</Vazio> : (
-          <Tabela colunas={['Código', 'Projeto', 'Origem', 'Quantidade emitida', 'Emissão', 'Status']}>
+        {creditos.carregando ? <Carregando /> : !creditos.dados?.length ? <Vazio>Nenhum crédito encontrado.</Vazio> : (
+          <Tabela colunas={['Código', 'Projeto', 'Origem', 'Quantidade emitida', 'Emissão', 'Situação', 'Status no banco']}>
             {creditos.dados.map((c) => (
               <tr key={c.id_credito}>
                 <td className="td pl-5"><Link className="font-mono text-xs text-brand-700 hover:underline" to={`/creditos/${c.id_credito}`}>{c.codigo_rastreabilidade}</Link></td>
@@ -42,7 +60,8 @@ export default function Creditos() {
                 <td className="td">{status(c.origem_emissao)}</td>
                 <td className="td">{toneladas(c.quantidade_tco2e)}</td>
                 <td className="td">{data(c.data_emissao)}</td>
-                <td className="td pr-5"><StatusBadge valor={c.validacao === 'PENDENTE' ? 'PENDENTE_VALIDACAO' : c.status} /></td>
+                <td className="td"><StatusBadge valor={c.situacao ?? c.status} /></td>
+                <td className="td pr-5 text-xs text-slate-500">{status(c.status)}</td>
               </tr>
             ))}
           </Tabela>

@@ -12,7 +12,7 @@ from app.models import (
 )
 from app.repositories.comum import obter
 from app.services import creditos as svc_creditos
-from app.services import ledger
+from app.services import ledger, validacao
 from app.services.logs import registrar_log
 from app.services.usuarios import exigir_empresa_ativa
 
@@ -56,6 +56,7 @@ def comprar(db: Session, dados, usuario: Usuario, ip: str | None = None) -> Tran
         raise Conflito("O preço do anúncio foi alterado. Confira o novo valor.", "PRECO_ALTERADO")
     if dados.quantidade > oferta.quantidade_restante:
         raise RegraViolada("Quantidade maior que a disponível no anúncio", "SALDO_INSUFICIENTE")
+    validacao.exigir_validado(db, svc_creditos.obter_credito(db, oferta.id_credito))
     t = Transacao(id_empresa_origem=oferta.id_empresa, id_empresa_destino=empresa.id_empresa,
                   id_usuario=usuario.id_usuario, id_oferta=oferta.id_oferta, tipo=TipoTransacao.COMPRA_VENDA.value,
                   status=StatusTransacao.PENDENTE.value, data_transacao=agora_utc())
@@ -79,8 +80,7 @@ def transferir(db: Session, dados, usuario: Usuario, ip: str | None = None) -> T
     credito = svc_creditos.obter_credito(db, dados.id_credito)
     cart = db.execute(select(CarteiraCredito).where(CarteiraCredito.id_empresa == empresa.id_empresa,
                                                     CarteiraCredito.id_credito == credito.id_credito)).unique().scalar_one_or_none()
-    if cart is not None and cart.quantidade_bloqueada > 0:
-        raise RegraViolada("Crédito aguardando validação do auditor", "CREDITO_NAO_VALIDADO")
+    validacao.exigir_validado(db, credito)
     if cart is None or cart.quantidade_disponivel < dados.quantidade:
         raise RegraViolada("Saldo insuficiente na carteira", "SALDO_INSUFICIENTE")
     t = Transacao(id_empresa_origem=empresa.id_empresa, id_empresa_destino=destino.id_empresa,
@@ -134,6 +134,8 @@ def _concluir(db: Session, t: Transacao) -> None:
         credito = svc_creditos.obter_credito(db, item.id_credito, bloquear=True)
         if credito.status == StatusCredito.CANCELADO.value:
             raise Conflito("Crédito cancelado", "CREDITO_CANCELADO")
+        if not validacao.esta_validado(db, credito):
+            raise Conflito("Crédito sem validação do auditor", "CREDITO_NAO_VALIDADO")
         origem = _carteira(db, t.id_empresa_origem, item.id_credito)
         if origem is None or origem.quantidade_disponivel < item.quantidade:
             raise Conflito("Saldo insuficiente na carteira de origem", "SALDO_INSUFICIENTE")

@@ -112,6 +112,8 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 
 Validação de créditos (Prompt 08): crédito nasce com saldo em `carteira_credito.quantidade_bloqueada`; só o Auditor aprova (libera) ou reprova (cancela), com justificativa gravada em `log_auditoria` (imutável por trigger). Sem mudança de schema.
 
+Gerenciamento de créditos (Prompt 09): a situação é derivada, sem novo status no banco. VALIDADO só com `APROVAR_CREDITO` registrado em `log_auditoria`; crédito sem decisão (inclusive inserido direto no banco) é PENDENTE_VALIDACAO, vai para a fila do Auditor e fica fora do mercado. Anunciar, comprar, transferir e concluir transação exigem crédito validado. `credito.status` segue o ENUM oficial; `VENDIDO` só quando nenhum saldo resta na emissora, nunca por venda parcial. Quantidades atuais vêm de `carteira_credito`; o histórico de movimentações combina `oferta`, `transacao`/`item_transacao`, `historico_ledger` e `log_auditoria`.
+
 Visibilidade de projetos: Administrador e Auditor veem todos; Vendedor/Comprador veem os da própria empresa e os `APROVADO`/`SUSPENSO`; Certificadora vê os designados e os `APROVADO`/`SUSPENSO` (detalhe em `docs/AUTENTICACAO_PERMISSOES.md`).
 | Auditoria: validação de créditos (saldo bloqueado até a decisão), transações pendentes e histórico de validações | `/auditoria` | Administrador (consulta), Auditor |
 | Histórico de integridade (ledger SHA-256) | `/integridade` | Administrador, Auditor |

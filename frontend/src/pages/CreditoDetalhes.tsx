@@ -15,6 +15,8 @@ export default function CreditoDetalhes() {
   const ofertas = useApi(`o${id}`, () => creditosService.ofertas(id))
   const carteira = useApi(usuario?.id_empresa ? `cart${id}` : null, creditosService.carteira)
   const validacoes = useApi(`v${id}`, () => validacaoService.doCredito(id))
+  const resumo = useApi(`r${id}`, () => creditosService.resumo(id))
+  const movs = useApi(`m${id}`, () => creditosService.movimentacoes(id))
   const empresas = useApi(tem('VENDEDOR', 'COMPRADOR') ? 'empresas' : null, organizacoesService.empresasAtivas)
   const [modal, setModal] = useState<'oferta' | 'transf' | null>(null)
   const [f, setF] = useState<Record<string, string>>({})
@@ -25,8 +27,8 @@ export default function CreditoDetalhes() {
   if (c.erro || !c.dados) return <Alert>{c.erro ?? 'Crédito não encontrado'}</Alert>
   const cred = c.dados
   const saldo = carteira.dados?.find((x) => x.credito.id_credito === id)
-  const temSaldo = !!saldo && Number(saldo.quantidade_disponivel) > 0 && cred.status !== 'CANCELADO'
-  const recarregar = () => { c.recarregar(); ofertas.recarregar(); carteira.recarregar() }
+  const temSaldo = !!saldo && Number(saldo.quantidade_disponivel) > 0 && cred.situacao === 'VALIDADO'
+  const recarregar = () => { c.recarregar(); ofertas.recarregar(); carteira.recarregar(); resumo.recarregar(); movs.recarregar() }
 
   async function salvar(e: FormEvent) {
     e.preventDefault()
@@ -41,7 +43,7 @@ export default function CreditoDetalhes() {
 
   return (
     <>
-      <PageHeader titulo={<span className="font-mono">{cred.codigo_rastreabilidade}</span>} etiqueta={<StatusBadge valor={cred.validacao === 'PENDENTE' ? 'PENDENTE_VALIDACAO' : cred.status} />}
+      <PageHeader titulo={<span className="font-mono">{cred.codigo_rastreabilidade}</span>} etiqueta={<StatusBadge valor={cred.situacao ?? cred.status} />}
         voltar={{ to: '/creditos', label: 'Créditos' }}
         acoes={temSaldo && tem('VENDEDOR', 'COMPRADOR') && (
           <>
@@ -64,6 +66,20 @@ export default function CreditoDetalhes() {
           <Button variant="danger" className="mt-4" onClick={async () => { if (await acao.executar(() => creditosService.cancelar(id))) recarregar() }}>Cancelar crédito</Button>
         )}
       </Card>
+      {resumo.dados && (
+        <Card title="Quantidades" subtitle={resumo.dados.disponivel_para_venda ? 'Disponível para comercialização.' : 'Indisponível para comercialização.'} className="mb-6">
+          <Dados colunas={4} itens={[
+            { rotulo: 'Emitido', valor: toneladas(resumo.dados.emitido) },
+            { rotulo: 'Disponível (todas as carteiras)', valor: toneladas(resumo.dados.disponivel) },
+            { rotulo: 'Bloqueado', valor: toneladas(resumo.dados.bloqueado) },
+            { rotulo: 'Em anúncios ativos', valor: toneladas(resumo.dados.anunciado) },
+            { rotulo: 'Com a empresa emissora', valor: toneladas(resumo.dados.na_emissora) },
+            { rotulo: 'Com outras empresas', valor: toneladas(resumo.dados.em_outras_empresas) },
+            { rotulo: 'Empresas com saldo', valor: resumo.dados.empresas_com_saldo },
+            { rotulo: 'Conferência', valor: <StatusBadge valor={resumo.dados.integro ? 'INTEGRO' : 'DIVERGENTE'} /> },
+          ]} />
+        </Card>
+      )}
       {cred.validacao === 'PENDENTE' && (
         <div className="mb-4"><Alert tipo="aviso">Saldo bloqueado: este crédito só pode ser anunciado ou transferido depois da validação do auditor.</Alert></div>
       )}
@@ -79,6 +95,29 @@ export default function CreditoDetalhes() {
           </ul>
         </Card>
       )}
+      <Card title="Histórico de movimentações" subtitle="Emissão, validação, anúncios e transações. Transferências movem saldo entre carteiras, sem criar outro crédito." className="mb-6">
+        {movs.erro && <Alert>{movs.erro}</Alert>}
+        {!movs.dados?.length ? <Vazio>Nenhuma movimentação.</Vazio> : (
+          <Tabela colunas={['Data', 'Evento', 'Quantidade', 'De → Para', 'Situação', 'Detalhe']}>
+            {movs.dados.map((m, i) => (
+              <tr key={i}>
+                <td className="td pl-5 text-xs">{dataHora(m.data_hora)}</td>
+                <td className="td">{status(m.tipo)}</td>
+                <td className="td">{m.quantidade ? toneladas(m.quantidade) : '—'}</td>
+                <td className="td text-xs">{[m.empresa_origem?.razao_social, m.empresa_destino?.razao_social].filter(Boolean).join(' → ') || '—'}</td>
+                <td className="td">{m.status ? <StatusBadge valor={m.status} /> : '—'}</td>
+                <td className="td pr-5 text-xs text-slate-600">
+                  {m.id_transacao && <Link className="text-brand-700 hover:underline" to="/transacoes">Transação #{m.id_transacao}</Link>}
+                  {m.hash && <span className="ml-2 font-mono" title={m.hash}>HASH {m.hash.slice(0, 12)}…</span>}
+                  {m.preco_tco2e && <span>{moeda(m.preco_tco2e)} por tCO₂e</span>}
+                  {m.descricao && <span>{m.descricao}</span>}
+                  {m.usuario && <span className="block text-slate-400">{m.usuario.nome}</span>}
+                </td>
+              </tr>
+            ))}
+          </Tabela>
+        )}
+      </Card>
       <Card title="Anúncios deste crédito">
         {!ofertas.dados?.length ? <Vazio>Nenhum anúncio ativo.</Vazio> : (
           <Tabela colunas={['Vendedor', 'Restante', 'Preço por tCO₂e', 'Publicado em', '']}>

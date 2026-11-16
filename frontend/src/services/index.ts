@@ -3,6 +3,7 @@ import type {
   Carteira, Certificadora, Credito, Dashboard, EloLedger, Empresa, EventoProjeto, Evidencia, LinhaRelatorio, Log, Metodologia, Monitoramento,
   Oferta, Pagina, Perfil, Projeto, ProjetoEntrada, ProjetoResumo, StatusProjeto, Transacao, Usuario, UsuarioResumo, ValidacaoCredito, Verificacao,
   VerificacaoTransacao,
+  Movimentacao, ResumoCredito,
 } from '../types'
 
 export interface RespostaLogin { access_token: string; usuario: Usuario }
@@ -62,8 +63,11 @@ export const projetosService = {
 }
 
 export const creditosService = {
-  listar: (f: { id_projeto?: number; status?: string } = {}) => api.get<Credito[]>(`/creditos${qs(f)}`),
+  listar: (f: { id_projeto?: number; status?: string; origem?: string; situacao?: string; disponiveis?: boolean } = {}) =>
+    api.get<Credito[]>(`/creditos${qs(f)}`),
   obter: (id: number) => api.get<Credito>(`/creditos/${id}`),
+  resumo: (id: number) => api.get<ResumoCredito>(`/creditos/${id}/resumo`),
+  movimentacoes: (id: number) => api.get<Movimentacao[]>(`/creditos/${id}/movimentacoes`),
   carteirasDoCredito: (id: number) => api.get<Carteira[]>(`/creditos/${id}/carteiras`),
   cancelar: (id: number) => api.post<Credito>(`/creditos/${id}/cancelar`),
   carteira: () => api.get<Carteira[]>('/carteira'),

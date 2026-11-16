@@ -19,10 +19,19 @@ def obter_credito(db: Session, id_credito: int, bloquear: bool = False) -> Credi
     return obter(db, Credito, id_credito, "Crédito não encontrado", bloquear)
 
 
-def listar(db: Session, id_projeto: int | None = None, status: str | None = None) -> list[Credito]:
+def listar(db: Session, id_projeto: int | None = None, status: str | None = None, origem: str | None = None,
+           situacao: str | None = None, disponiveis: bool = False) -> list[Credito]:
+    from app.services import validacao
+
     consulta = select(Credito).order_by(Credito.id_credito.desc())
     if id_projeto:
         consulta = consulta.where(Credito.id_projeto == id_projeto)
+    if origem:
+        consulta = consulta.where(Credito.origem_emissao == origem)
+    if situacao:
+        consulta = consulta.where(validacao.filtro_situacao(situacao))
+    if disponiveis:
+        consulta = consulta.where(validacao.filtro_disponivel())
     if status:
         consulta = consulta.where(Credito.status == status)
     return list(db.execute(consulta).unique().scalars().all())
@@ -104,8 +113,9 @@ def criar_oferta(db: Session, dados, usuario: Usuario) -> Oferta:
     ).with_for_update(of=CarteiraCredito).execution_options(populate_existing=True)).unique().scalar_one_or_none()
     if cart is None:
         raise AcessoNegado("A empresa não possui este crédito em carteira")
-    if cart.quantidade_bloqueada > 0:
-        raise RegraViolada("Crédito aguardando validação do auditor", "CREDITO_NAO_VALIDADO")
+    from app.services import validacao
+
+    validacao.exigir_validado(db, credito)
     anunciado = sum((o.quantidade_restante for o in ofertas_ativas(db, empresa.id_empresa, dados.id_credito)), Decimal("0"))
     if anunciado + dados.quantidade > cart.quantidade_disponivel:
         raise RegraViolada("Quantidade maior que o saldo disponível fora de outros anúncios", "SALDO_INSUFICIENTE")

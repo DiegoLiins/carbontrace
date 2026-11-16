@@ -25,7 +25,10 @@ Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql
 | GET | `/monitoramentos/para-certificar` | Certificadora | Monitoramentos concluídos dos seus projetos |
 | POST | `/monitoramentos/{id}/decisao` | Certificadora designada | Aprova (emite crédito se saldo líquido > 0) ou reprova |
 | GET/POST | `/projetos/{id}/evidencias` | escrita: Vendedor dono | Evidências |
-| GET | `/creditos?id_projeto&status` · `/creditos/{id}` · `/creditos/{id}/carteiras` | autenticado | Créditos (lotes) e saldos |
+| GET | `/creditos?id_projeto&status&origem&situacao&disponiveis` · `/creditos/{id}` | autenticado | Créditos (lotes). `situacao` derivada: `PENDENTE_VALIDACAO`, `VALIDADO`, `REPROVADO`, `CANCELADO`; `disponiveis=true` = validado, não cancelado e com saldo livre |
+| GET | `/creditos/{id}/resumo` | autenticado | Quantidades: emitido, disponível, bloqueado, anunciado, na emissora, com outras empresas, conferência (soma das carteiras ≤ emitido) |
+| GET | `/creditos/{id}/movimentacoes` | autenticado | Emissão, validação, anúncios, transações (com HASH do ledger) e cancelamento. Administrador, Auditor e emissora veem tudo; demais empresas só as próprias transações |
+| GET | `/creditos/{id}/carteiras` | Administrador, Auditor | Saldos do crédito por empresa |
 | GET | `/carteira` | Vendedor/Comprador | Saldo da empresa por crédito |
 | GET | `/ofertas?id_credito` · `/ofertas/minhas` | autenticado | Anúncios ativos |
 | POST | `/ofertas` · `/ofertas/{id}/cancelar` | Vendedor | Anunciar (preço por tCO₂e, limitado ao saldo fora de outros anúncios) / retirar |

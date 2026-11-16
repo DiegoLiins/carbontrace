@@ -50,7 +50,21 @@ export interface Credito {
   id_credito: number; id_projeto: number; id_monitoramento: number | null; codigo_rastreabilidade: string
   quantidade_tco2e: Decimal; origem_emissao: 'APROVACAO_PROJETO' | 'MONITORAMENTO'; data_emissao: string; status: StatusCredito
   validacao?: 'PENDENTE' | 'APROVADO' | 'REPROVADO' | null
+  situacao?: SituacaoCredito | null
   projeto: ProjetoResumo
+}
+export type SituacaoCredito = 'PENDENTE_VALIDACAO' | 'VALIDADO' | 'REPROVADO' | 'CANCELADO'
+export interface ResumoCredito {
+  id_credito: number; situacao: SituacaoCredito; emitido: Decimal; disponivel: Decimal; bloqueado: Decimal
+  anunciado: Decimal; na_emissora: Decimal; em_outras_empresas: Decimal; empresas_com_saldo: number
+  disponivel_para_venda: boolean; integro: boolean
+}
+export interface Movimentacao {
+  tipo: string; data_hora: string; quantidade: Decimal | null; status: string | null; descricao: string | null
+  empresa_origem: { id_empresa: number; razao_social: string } | null
+  empresa_destino: { id_empresa: number; razao_social: string } | null
+  usuario: { id_usuario: number; nome: string; perfil: string } | null
+  id_transacao: number | null; id_oferta: number | null; preco_tco2e: Decimal | null; hash: string | null
 }
 export interface ValidacaoCredito {
   id_log: number; acao: 'APROVAR_CREDITO' | 'REPROVAR_CREDITO'; id_registro_afetado: string | null; data_hora: string
