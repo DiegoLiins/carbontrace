@@ -30,9 +30,8 @@ def main() -> None:
         adm = login(s.admin_email, s.admin_senha)
 
         met = {n: ok(c.post("/api/metodologias", headers=adm, json={"nome": n, "versao": v, "descricao": d}))["id_metodologia"]
-               for n, v, d in [("VM0047", "1.0", "Florestamento, reflorestamento e revegetação"),
-                               ("VM0015", "1.2", "REDD+ — desmatamento evitado"),
-                               ("ACM0002", "21.0", "Geração de energia renovável conectada à rede")]}
+               for n, v, d in [("ACM0001", "19.0", "Queima ou aproveitamento de gás de aterro sanitário"),
+                               ("VM0015", "1.1", "Desmatamento não planejado evitado (REDD+)")]}
         cert = ok(c.post("/api/certificadoras", headers=adm, json={
             "nome": "Certifica Verde", "cnpj": "45123987000110", "licenca": "LIC-DEMO-001", "pais": "Brasil"}))
         ok(c.post("/api/usuarios", headers=adm, json={
@@ -41,9 +40,10 @@ def main() -> None:
         ok(c.post("/api/usuarios", headers=adm, json={
             "nome": "Matheus", "cpf": "11144477735", "email": "auditor@demo.com", "senha": SENHA, "perfil": "AUDITOR"}))
 
+        # Empresas desenvolvedoras conforme o Voluntary Registry Offsets Database (Berkeley, v2026-06); CNPJs de exemplo.
         for nome, cpf, email, perfil, empresa, cnpj in [
-            ("Leonardo", "39053344705", "vendedor@demo.com", "VENDEDOR", "Verde Vivo Ltda.", "11222333000181"),
-            ("Breno", "86288366757", "vendedor2@demo.com", "VENDEDOR", "SolarNorte Energia", "60701190000104"),
+            ("Leonardo", "39053344705", "vendedor@demo.com", "VENDEDOR", "ORIZON Valorização de Resíduos S.A.", "48291736000192"),
+            ("Breno", "86288366757", "vendedor2@demo.com", "VENDEDOR", "Floresta Verde Serviços Ltda.", "57310482000101"),
             ("Samuel", "71428793860", "comprador@demo.com", "COMPRADOR", "Indústria Azul S.A.", "33000167000101"),
         ]:
             u = ok(c.post("/api/auth/registrar", json={"nome": nome, "cpf": cpf, "email": email, "senha": SENHA,
@@ -53,43 +53,46 @@ def main() -> None:
         v1, v2, comp = login("vendedor@demo.com"), login("vendedor2@demo.com"), login("comprador@demo.com")
         hc, aud = login("certificadora@demo.com"), login("auditor@demo.com")
 
-        def projeto(h, dados, metodologia, aprovar=None):
-            p = ok(c.post("/api/projetos", headers=h, json={**dados, "nome": dados["nome"],
-                                                             "id_certificadora": cert["id_certificadora"], "metodologias": [metodologia]}))
+        def projeto(h, dados, metodologia, aprovar=None, validar=False):
+            p = ok(c.post("/api/projetos", headers=h, json={**dados, "id_certificadora": cert["id_certificadora"],
+                                                             "metodologias": [metodologia]}))
             ok(c.post(f"/api/projetos/{p['id_projeto']}/enviar", headers=h))
             if aprovar:
                 ok(c.post(f"/api/projetos/{p['id_projeto']}/certificacao", headers=hc,
                           json={"aprovado": True, "parecer": "Documentação conferida", "quantidade_creditos": aprovar}))
+            if validar:
                 cred = ok(c.get(f"/api/creditos?id_projeto={p['id_projeto']}", headers=h))[0]
                 ok(c.post(f"/api/creditos/{cred['id_credito']}/validacao", headers=aud,
                           json={"aprovado": True, "justificativa": "Evidências e medições conferidas"}))
             return p["id_projeto"]
 
-        serra = projeto(v1, {"nome": "Reflorestamento Serra do Mar", "tipo": "REFLORESTAMENTO", "localizacao": "Ubatuba - SP",
-                             "area_hectares": "850.00", "descricao": "Recuperação de Mata Atlântica com espécies nativas."},
-                        met["VM0047"], aprovar="500")
-        projeto(v1, {"nome": "Conservação Amazônia Viva", "tipo": "CONSERVACAO_FLORESTAL", "localizacao": "Lábrea - AM",
-                     "area_hectares": "12000.00", "descricao": "Prevenção de desmatamento."}, met["VM0015"])
-        solar = projeto(v2, {"nome": "Parque Solar Sertão", "tipo": "ENERGIA_RENOVAVEL", "localizacao": "Petrolina - PE",
-                             "descricao": "Geração fotovoltaica conectada à rede."}, met["ACM0002"], aprovar="300")
+        candeias = projeto(v1, {
+            "nome": "Ecoparque Candeias Landfill Gas Project", "tipo": "RESIDUOS",
+            "localizacao": "Jaboatão dos Guararapes - PE", "data_inicio": "2021-01-01",
+            "descricao": "Captura e queima do gás gerado pela decomposição de resíduos orgânicos no aterro sanitário "
+                         "Ecoparque Candeias, na Região Metropolitana do Recife, com geração de energia elétrica para a "
+                         "rede nacional. Gold Standard GS12047: https://registry.goldstandard.org/projects?q=GS12047"},
+            met["ACM0001"], aprovar="3297178", validar=True)
+        projeto(v1, {
+            "nome": "Ecoparque Sergipe Landfill Gas Project", "tipo": "RESIDUOS",
+            "localizacao": "Sergipe", "data_inicio": "2023-01-01",
+            "descricao": "Coleta do gás de aterro (rico em metano) no Ecoparque Sergipe, com destruição em flares "
+                         "fechados de alta temperatura, uso como combustível em motogeradores e fornecimento de gás "
+                         "tratado a consumidores. Gold Standard GS12205: https://registry.goldstandard.org/projects?q=GS12205"},
+            met["ACM0001"])
+        projeto(v2, {
+            "nome": "Floresta Verde REDD+ Project", "tipo": "CONSERVACAO_FLORESTAL",
+            "localizacao": "Brasil", "data_inicio": "2016-01-01",
+            "descricao": "Projeto REDD+ de desmatamento não planejado evitado (metodologia VM0015), certificado "
+                         "CCB-Climate Gold. Verra VCS1953: https://registry.verra.org/verra/public/program/VCS/projects/1953"},
+            met["VM0015"], aprovar="941618")
 
-        m = ok(c.post(f"/api/projetos/{serra}/monitoramentos", headers=v1,
-                      json={"periodo_inicio": "2026-01-01", "periodo_fim": "2026-06-30", "descricao": "1º semestre"}))
-        for tipo, qtd in (("REMOCAO", "120"), ("EMISSAO", "10")):
-            ok(c.post(f"/api/monitoramentos/{m['id_monitoramento']}/registros", headers=v1,
-                      json={"tipo": tipo, "quantidade_tco2e": qtd, "data_registro": "2026-06-30"}))
-        ok(c.post(f"/api/monitoramentos/{m['id_monitoramento']}/concluir", headers=v1))
-        ok(c.post(f"/api/monitoramentos/{m['id_monitoramento']}/decisao", headers=hc, json={"aprovado": True, "parecer": "Medições conferidas"}))
-
-        def oferta(h, id_projeto, qtd, preco):
-            cred = next(x for x in ok(c.get(f"/api/creditos?id_projeto={id_projeto}", headers=h))
+        cred = next(x for x in ok(c.get(f"/api/creditos?id_projeto={candeias}", headers=v1))
                     if x["origem_emissao"] == "APROVACAO_PROJETO")
-            return ok(c.post("/api/ofertas", headers=h, json={"id_credito": cred["id_credito"], "quantidade": qtd, "preco_tco2e": preco}))
-
-        o1, o2 = oferta(v1, serra, "200", "45.00"), oferta(v2, solar, "150", "32.50")
-        t = ok(c.post("/api/transacoes/compras", headers=comp, json={"id_oferta": o1["id_oferta"], "quantidade": "50", "preco_esperado": "45.00"}))
+        o = ok(c.post("/api/ofertas", headers=v1, json={"id_credito": cred["id_credito"], "quantidade": "10000", "preco_tco2e": "60.00"}))
+        t = ok(c.post("/api/transacoes/compras", headers=comp, json={"id_oferta": o["id_oferta"], "quantidade": "1000", "preco_esperado": "60.00"}))
         ok(c.post(f"/api/transacoes/{t['id_transacao']}/auditoria", headers=aud, json={"resultado": "APROVADA", "parecer": "Compra conferida"}))
-        ok(c.post("/api/transacoes/compras", headers=comp, json={"id_oferta": o2["id_oferta"], "quantidade": "20", "preco_esperado": "32.50"}))
+        ok(c.post("/api/transacoes/compras", headers=comp, json={"id_oferta": o["id_oferta"], "quantidade": "500", "preco_esperado": "60.00"}))
     print(f"Seed de demonstração aplicado. Senha das contas de demonstração: {SENHA}")
 
 
