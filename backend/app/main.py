@@ -60,9 +60,10 @@ app = FastAPI(
     version="1.0.0",
     description="API do CarbonTrace — rastreabilidade e comercialização de créditos de carbono.",
     lifespan=lifespan,
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    # Documentação interativa só fora de produção (não expõe o mapa da API publicamente).
+    docs_url="/api/docs" if settings.app_env != "production" else None,
+    redoc_url="/api/redoc" if settings.app_env != "production" else None,
+    openapi_url="/api/openapi.json" if settings.app_env != "production" else None,
 )
 
 app.add_middleware(

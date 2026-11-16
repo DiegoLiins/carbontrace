@@ -30,6 +30,13 @@
 | `test_concorrencia.py` | compras e anúncios simultâneos sem vender além do saldo |
 | `test_imutabilidade_hash.py` | RNF01: triggers bloqueiam UPDATE/DELETE; RF07: cadeia SHA-256, verificação individual, detecção de adulteração |
 | `test_conexao.py` | healthchecks, diagnóstico, privilégios mínimos, banco desligado, senha errada, logs sem dados sensíveis |
+| `test_projetos.py`, `test_validacao.py`, `test_creditos.py` | projetos e visibilidade, validação pelo Auditor, situação e disponibilidade dos créditos |
+| `test_marketplace.py` | compra válida/inválida, duplicidade, concorrência, rollback e CHECKs do banco |
+| `test_auditoria_hash.py` | auditoria de HASH: sequência, relatório, adulterações controladas, rotina por linha de comando |
+| `test_relatorios.py` | dashboard e relatórios conferidos com SQL direto |
+| `test_seguranca_revisao.py` | SQL Injection, CORS, tokens, exposição de credenciais, documentação desligada em produção, cabeçalhos |
+
+Resultados da revisão completa (Prompt 13): `docs/RELATORIO_TESTES.md`.
 
 Execução: ver README. Os testes usam um banco isolado (`carbontrace_test`) recriado a cada execução.
 
