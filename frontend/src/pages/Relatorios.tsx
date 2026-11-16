@@ -23,7 +23,7 @@ export default function Relatorios() {
   const r = useApi(`ambiental-${JSON.stringify(filtros)}`, () => relatoriosService.ambiental(filtros))
   const projetos = useApi('rel-projetos', () => projetosService.listar())
   const certificadoras = useApi('rel-cert', () => organizacoesService.certificadoras())
-  const empresas = useApi('rel-empresas', () => (tem('ADMINISTRADOR', 'AUDITOR') ? organizacoesService.empresasAtivas() : Promise.resolve([])))
+  const empresas = useApi('rel-empresas', () => (tem('ADMINISTRADOR', 'AUDITOR') ? organizacoesService.empresas() : Promise.resolve([])))
   const muda = (campo: keyof FiltrosRelatorio, numerico = false) => (e: { target: { value: string } }) =>
     setRascunho({ ...rascunho, [campo]: e.target.value === '' ? undefined : numerico ? Number(e.target.value) : e.target.value })
   const t = r.dados?.totais
