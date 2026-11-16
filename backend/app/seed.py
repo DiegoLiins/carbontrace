@@ -39,12 +39,12 @@ def main() -> None:
             "nome": "Eng. Rafael Certificador", "cpf": "52998224725", "email": "certificadora@demo.com", "senha": SENHA,
             "perfil": "CERTIFICADORA", "id_certificadora": cert["id_certificadora"]}))
         ok(c.post("/api/usuarios", headers=adm, json={
-            "nome": "Dra. Carla Auditora", "cpf": "11144477735", "email": "auditor@demo.com", "senha": SENHA, "perfil": "AUDITOR"}))
+            "nome": "Matheus", "cpf": "11144477735", "email": "auditor@demo.com", "senha": SENHA, "perfil": "AUDITOR"}))
 
         for nome, cpf, email, perfil, empresa, cnpj in [
-            ("Ana Vendedora", "39053344705", "vendedor@demo.com", "VENDEDOR", "Verde Vivo Ltda.", "11222333000181"),
-            ("Bruno Vendedor", "86288366757", "vendedor2@demo.com", "VENDEDOR", "SolarNorte Energia", "60701190000104"),
-            ("Paula Compradora", "71428793860", "comprador@demo.com", "COMPRADOR", "Indústria Azul S.A.", "33000167000101"),
+            ("Leonardo", "39053344705", "vendedor@demo.com", "VENDEDOR", "Verde Vivo Ltda.", "11222333000181"),
+            ("Breno", "86288366757", "vendedor2@demo.com", "VENDEDOR", "SolarNorte Energia", "60701190000104"),
+            ("Samuel", "71428793860", "comprador@demo.com", "COMPRADOR", "Indústria Azul S.A.", "33000167000101"),
         ]:
             u = ok(c.post("/api/auth/registrar", json={"nome": nome, "cpf": cpf, "email": email, "senha": SENHA,
                                                         "perfil": perfil, "empresa": {"razao_social": empresa, "cnpj": cnpj}}))
