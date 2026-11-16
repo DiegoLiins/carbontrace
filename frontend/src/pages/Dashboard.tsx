@@ -10,7 +10,7 @@ import type { Perfil } from '../types'
 import { MODO_DEMONSTRACAO } from '../utils/ambiente'
 import { inteiro, moeda, numero, PERFIS, status as rotulo, tipoProjeto, toneladas } from '../utils/format'
 
-const CORES_STATUS: Record<string, string> = { DISPONIVEL: '#10b981', RESERVADO: '#f59e0b', VENDIDO: '#0ea5e9', CANCELADO: '#f43f5e' }
+const CORES_SITUACAO: Record<string, string> = { PENDENTE_VALIDACAO: '#f59e0b', VALIDADO: '#10b981', REPROVADO: '#f43f5e', CANCELADO: '#64748b' }
 const CORES = ['#059669', '#0ea5e9', '#f59e0b', '#8b5cf6', '#f43f5e', '#14b8a6', '#64748b']
 const CORES_PROJETO: Record<string, string> = { EM_ANALISE: '#f59e0b', AGUARDANDO_CERTIFICACAO: '#fbbf24', APROVADO: '#10b981', REJEITADO: '#f43f5e', SUSPENSO: '#64748b' }
 const rotuloMes = (m: string) => { const [a, mm] = m.split('-'); return `${mm}/${a.slice(2)}` }
@@ -43,14 +43,16 @@ export default function Dashboard() {
   if (!d || !usuario) return <Carregando />
 
   const valor = (u: Unidade, p: { creditos: number; tco2e: string }) => (u === 'creditos' ? p.creditos : n(p.tco2e))
-  const status = d.creditos.por_status.map((s) => ({ nome: rotulo(s.status), valor: valor(unidadeStatus, s), cor: CORES_STATUS[s.status] ?? '#94a3b8' })).filter((s) => s.valor > 0)
+  const status = d.creditos.por_situacao.map((s) => ({ nome: rotulo(s.situacao), valor: valor(unidadeStatus, s), cor: CORES_SITUACAO[s.situacao] ?? '#94a3b8' })).filter((s) => s.valor > 0)
   const tipos = d.por_tipo_projeto.map((t) => ({ nome: tipoProjeto(t.tipo), valor: valor(unidadeTipo, t) }))
   const projetos = Object.entries(d.projetos.por_status).map(([s, q]) => ({ nome: rotulo(s), valor: q, cor: CORES_PROJETO[s] ?? '#94a3b8' }))
   const emissoes = d.evolucao_emissoes.map((m) => ({ rotulo: rotuloMes(m.mes), creditos: m.creditos, tco2e: n(m.tco2e) }))
   const transacoes = d.evolucao_transacoes.map((m) => ({ rotulo: rotuloMes(m.mes), transacoes: m.transacoes, tco2e: n(m.tco2e) }))
   const funil = [
-    { etapa: 'Emitidas', toneladas: n(d.creditos.emitidos.tco2e), cor: '#10b981' },
-    { etapa: 'Em anúncios', toneladas: n(d.creditos.ofertados.tco2e), cor: '#14b8a6' },
+    { etapa: 'Geradas', toneladas: n(d.creditos.gerados.tco2e), cor: '#a7f3d0' },
+    { etapa: 'Validadas', toneladas: n(d.creditos.validados.tco2e), cor: '#10b981' },
+    { etapa: 'Disponíveis', toneladas: n(d.creditos.disponiveis.tco2e), cor: '#14b8a6' },
+    { etapa: 'Em anúncios', toneladas: n(d.creditos.anunciados.tco2e), cor: '#5eead4' },
     { etapa: 'Comercializadas', toneladas: n(d.creditos.comercializados.tco2e), cor: '#0ea5e9' },
   ]
   const formatar = (u: Unidade) => (v: unknown) => (u === 'creditos' ? `${inteiro(Number(v))} créditos` : toneladas(Number(v)))
@@ -70,20 +72,24 @@ export default function Dashboard() {
       <Secao titulo="Projetos ambientais" descricao="Projetos são certificados por uma certificadora antes de emitir créditos." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Indicador titulo="Total de projetos" valor={inteiro(d.projetos.total)} unidade="projetos" icone="folha" />
-        <Indicador titulo="Aguardando validação" valor={inteiro(d.projetos.aguardando_validacao)} unidade="projetos" tom="ambar" icone="relogio"
+        <Indicador titulo="Projetos pendentes" valor={inteiro(d.projetos.pendentes)} unidade="projetos" tom="ambar" icone="relogio"
           ajuda="Projetos Em análise ou Aguardando certificação." />
-        <Indicador titulo="Aprovados" valor={inteiro(d.projetos.aprovados)} unidade="projetos" tom="verde" icone="check" ajuda="Projetos aprovados pela certificadora." />
-        <Indicador titulo="Transações" valor={inteiro(d.transacoes.total)} unidade="transações" icone="setas" tom="violeta"
-          secundario={`${d.transacoes.por_status.CONCLUIDA ?? 0} concluídas · ${d.transacoes.por_status.PENDENTE ?? 0} pendentes · ${moeda(d.transacoes.valor_total)}`} />
+        <Indicador titulo="Aprovados" valor={inteiro(d.projetos.aprovados)} unidade="projetos" tom="verde" icone="check"
+          ajuda="Projetos aprovados pela certificadora." secundario={d.projetos.suspensos ? `${inteiro(d.projetos.suspensos)} suspensos à parte` : undefined} />
+        <Indicador titulo="Rejeitados" valor={inteiro(d.projetos.rejeitados)} unidade="projetos" tom="slate" icone="folha" ajuda="Projetos rejeitados pela certificadora." />
       </div>
 
       <Secao titulo="Créditos de carbono e tCO₂e" descricao="Quantidade de lotes de crédito e, abaixo, a soma das toneladas de CO₂e correspondentes." />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Indicador titulo="Créditos gerados" valor={inteiro(d.creditos.emitidos.creditos)} unidade="lotes" secundario={`${toneladas(d.creditos.emitidos.tco2e)} emitidas`} icone="moeda" tom="slate" />
-        <Indicador titulo="Créditos disponíveis" valor={inteiro(d.creditos.ofertados.creditos)} unidade="lotes anunciados" secundario={`${toneladas(d.creditos.ofertados.tco2e)} à venda no marketplace`} icone="loja" tom="teal" />
-        <Indicador titulo="Créditos comercializados" valor={inteiro(d.creditos.comercializados.creditos)} unidade="lotes" secundario={`${toneladas(d.creditos.comercializados.tco2e)} em compras concluídas`} icone="setas" tom="azul" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <Indicador titulo="Créditos gerados" valor={inteiro(d.creditos.gerados.creditos)} unidade="lotes" secundario={`${toneladas(d.creditos.gerados.tco2e)} emitidas, em qualquer situação`} icone="moeda" tom="slate"
+          ajuda="Todos os créditos emitidos: aguardando validação, validados, reprovados e cancelados." />
+        <Indicador titulo="Créditos disponíveis" valor={inteiro(d.creditos.disponiveis.creditos)} unidade="lotes" secundario={`${toneladas(d.creditos.disponiveis.tco2e)} de saldo livre · ${toneladas(d.creditos.anunciados.tco2e)} em anúncios`} icone="loja" tom="teal"
+          ajuda="Validados pelo Auditor, não cancelados e com saldo livre em alguma carteira." />
+        <Indicador titulo="Créditos comercializados" valor={inteiro(d.creditos.comercializados.creditos)} unidade="lotes" secundario={`${toneladas(d.creditos.comercializados.tco2e)} em compras concluídas · ${moeda(d.transacoes.valor_total)}`} icone="setas" tom="azul" />
+        <Indicador titulo="Transações" valor={inteiro(d.transacoes.total)} unidade="transações" icone="setas" tom="violeta"
+          secundario={`${d.transacoes.por_status.CONCLUIDA ?? 0} concluídas · ${d.transacoes.por_status.PENDENTE ?? 0} pendentes · ${d.transacoes.por_status.CANCELADA ?? 0} canceladas`} />
         <Indicador titulo="CO₂ evitado" valor={numero(d.co2_evitado_tco2e)} unidade="tCO₂e" icone="globo" tom="verde"
-          ajuda="Soma das tCO₂e dos créditos emitidos e não cancelados, sem fatores de conversão (docs/criterios-co2.md)." />
+          ajuda="Soma das tCO₂e dos créditos validados pelo Auditor e não cancelados, sem fatores de conversão (docs/criterios-co2.md)." />
       </div>
 
       <Secao titulo="Evolução" descricao="Séries mensais pela data de emissão do crédito e pela data da transação concluída." />
@@ -137,7 +143,7 @@ export default function Dashboard() {
             </ResponsiveContainer>
           )}
         </Card>
-        <Card title="Créditos por status" actions={<AlternarUnidade valor={unidadeStatus} onTrocar={setUnidadeStatus} />}>
+        <Card title="Créditos por situação" actions={<AlternarUnidade valor={unidadeStatus} onTrocar={setUnidadeStatus} />}>
           {status.length === 0 ? <Vazio icone="moeda">Nenhum crédito emitido.</Vazio> : (
             <ResponsiveContainer width="100%" height={260}>
               <PieChart>
@@ -150,7 +156,7 @@ export default function Dashboard() {
             </ResponsiveContainer>
           )}
         </Card>
-        <Card title="Créditos por tipo de projeto" actions={<AlternarUnidade valor={unidadeTipo} onTrocar={setUnidadeTipo} />}>
+        <Card title="Créditos validados por tipo de projeto" actions={<AlternarUnidade valor={unidadeTipo} onTrocar={setUnidadeTipo} />}>
           {tipos.length === 0 ? <Vazio>Sem créditos emitidos.</Vazio> : (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={tipos}>
@@ -182,16 +188,16 @@ export default function Dashboard() {
             </BarChart>
           </ResponsiveContainer>
         </Card>
-        <Card title="Projetos com mais tCO₂e emitidas" subtitle="Emitidas × comercializadas (até 8 projetos)" className="lg:col-span-3">
+        <Card title="Projetos com mais CO₂ evitado" subtitle="tCO₂e validadas × comercializadas (até 8 projetos)" className="lg:col-span-3">
           {d.top_projetos.length === 0 ? <Vazio>Sem créditos emitidos.</Vazio> : (
             <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={d.top_projetos.map((p) => ({ nome: p.nome.replace('[FICTÍCIO] ', ''), emitido: n(p.emitido_tco2e), comercializado: n(p.comercializado_tco2e) }))}>
+              <BarChart data={d.top_projetos.map((p) => ({ nome: p.nome.replace('[FICTÍCIO] ', ''), emitido: n(p.validado_tco2e), comercializado: n(p.comercializado_tco2e) }))}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="nome" fontSize={10} interval={0} angle={-15} textAnchor="end" height={60} />
                 <YAxis fontSize={12} />
                 <Tooltip formatter={(v) => toneladas(Number(v))} />
                 <Legend />
-                <Bar dataKey="emitido" name="Emitidas" fill="#10b981" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="emitido" name="Validadas" fill="#10b981" radius={[6, 6, 0, 0]} />
                 <Bar dataKey="comercializado" name="Comercializadas" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -200,7 +206,7 @@ export default function Dashboard() {
       </div>
 
       <p className="mt-6 text-xs text-slate-400">
-        Premissas de cálculo: <code>docs/criterios-co2.md</code> (seção “Indicadores do dashboard”). Totais calculados pela API (GET /api/dashboard).
+        Premissas de cálculo: <code>docs/criterios-co2.md</code>. Totais calculados no MySQL pela API (GET /api/dashboard) e conferidos com SQL direto em <code>docs/CONFERENCIA_RELATORIOS.md</code>.
         {MODO_DEMONSTRACAO && ' Valores calculados sobre dados fictícios de demonstração.'}
       </p>
     </>

@@ -128,6 +128,7 @@ Visibilidade de projetos: Administrador e Auditor veem todos; Vendedor/Comprador
 
 - O menu e o bloqueio de rotas no frontend são **apenas navegação**: não são mecanismo de segurança. Cada operação é autorizada no backend.
 - Dashboard: os totais vêm prontos de `GET /api/dashboard` (tipo `Dashboard` em `types/index.ts`). Créditos (lotes) e tCO₂e são exibidos separadamente. Premissas em `docs/criterios-co2.md`.
+- Relatórios (Prompt 12): `GET /api/relatorios/ambiental` com filtros (período, projeto, tipo, situação do projeto, empresa, certificadora, origem, situação do crédito) e visões por projeto, mês, tipo e medições. CO₂ evitado = tCO₂e de créditos VALIDADO (não cancelados); medições de `registro_emissao` só para consulta. Sem views no schema: consultas SQL sobre as tabelas. Conferência SQL × API em `backend/tests/sql_conferencia.py` e `docs/CONFERENCIA_RELATORIOS.md`.
 - Modo de demonstração (`VITE_MODO_DEMONSTRACAO`, padrão ativo): aviso permanente de dados fictícios no topo das telas e contas fictícias na tela de login. Os dados vêm da API com o seed `[FICTÍCIO]`; o frontend não contém dados próprios.
 
 ### Padrões de nomenclatura

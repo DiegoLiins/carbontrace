@@ -117,8 +117,8 @@ Situação no **ambiente local** com o schema oficial (`database/oficial/01` + `
 | RF05 Validação/auditoria | Implementado | Certificadora decide projetos/monitoramentos; Auditor valida créditos (com justificativa, histórico imutável) e aprova/reprova transações pendentes | `test_fluxo.py`, `test_validacao.py` |
 | RF06 Venda única | Implementado | Saldo movido só na conclusão, com `SELECT … FOR UPDATE` em transação, carteiras, créditos e oferta | `test_concorrencia.py`, `test_marketplace.py` |
 | RF07 Auditoria de HASH | Implementado | SHA-256 encadeado em `historico_ledger`; `/api/ledger/verificar` (relatório com códigos e registros envolvidos), `/api/ledger/auditorias` e `python -m app.auditoria_hash` | `test_imutabilidade_hash.py`, `test_auditoria_hash.py` |
-| RF08 Relatórios de CO₂ | Implementado; premissas em [docs/criterios-co2.md](docs/criterios-co2.md) | `GET /api/relatorios/co2` e `/co2.csv` | `test_fluxo.py` |
-| RF09 Dashboard | Implementado | `GET /api/dashboard` + tela com Recharts | `test_fluxo.py` |
+| RF08 Relatórios de CO₂ | Implementado; premissas em [docs/criterios-co2.md](docs/criterios-co2.md), conferência em [docs/CONFERENCIA_RELATORIOS.md](docs/CONFERENCIA_RELATORIOS.md) | `GET /api/relatorios/ambiental`, `/co2` e `/co2.csv`, com filtros | `test_relatorios.py`, `test_fluxo.py` |
+| RF09 Dashboard | Implementado | `GET /api/dashboard` + tela com Recharts | `test_relatorios.py`, `test_fluxo.py` |
 | RNF01 Imutabilidade | Implementado | 10 triggers em `02_ajustes_aplicacao.sql`; `SQLSTATE 45000` vira HTTP 409 | `test_imutabilidade_hash.py` |
 | RNF02 Segurança | Implementado | bcrypt, JWT, RBAC, rate limit, CORS, cabeçalhos, Pydantic, usuário MySQL restrito | `test_auth_seguranca.py` |
 | RNF03 OCI | Preparado, **não implantado** | `docker-compose.oci.yml`, [docs/deploy-oci.md](docs/deploy-oci.md) | — |

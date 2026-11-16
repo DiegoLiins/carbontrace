@@ -132,8 +132,8 @@ def test_dashboard_e_relatorio(client, cenario):
     auditar(client, cenario, t["id_transacao"])
     d = client.get("/api/dashboard", headers=cenario["comprador"]["headers"]).json()
     assert d["projetos"]["aprovados"] == 1
-    assert Decimal(d["creditos"]["emitidos"]["tco2e"]) == Decimal("100")
+    assert Decimal(d["creditos"]["gerados"]["tco2e"]) == Decimal("100")
     assert Decimal(d["creditos"]["comercializados"]["tco2e"]) == Decimal("10")
     assert Decimal(d["transacoes"]["valor_total"]) == Decimal("500")
     csv = client.get("/api/relatorios/co2.csv", headers=cenario["comprador"]["headers"])
-    assert csv.status_code == 200 and "emitido_tco2e" in csv.text
+    assert csv.status_code == 200 and "gerado_tco2e" in csv.text

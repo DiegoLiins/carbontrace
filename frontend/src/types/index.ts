@@ -114,16 +114,31 @@ export interface Log { id_log: number; id_usuario: number | null; acao: string; 
 
 export interface Par { creditos: number; tco2e: Decimal }
 export interface Dashboard {
-  projetos: { total: number; aguardando_validacao: number; aprovados: number; por_status: Record<string, number> }
-  creditos: { emitidos: Par; ofertados: Par; comercializados: Par; por_status: ({ status: string } & Par)[] }
-  transacoes: { total: number; por_status: Record<string, number>; valor_total: Decimal }
+  projetos: { total: number; pendentes: number; aprovados: number; rejeitados: number; suspensos: number; por_status: Record<string, number> }
+  creditos: { gerados: Par; validados: Par; disponiveis: Par; anunciados: Par; comercializados: Par; por_situacao: ({ situacao: SituacaoCredito } & Par)[] }
+  transacoes: { total: number; por_status: Record<string, number>; por_tipo: Record<string, number>; valor_total: Decimal }
   co2_evitado_tco2e: Decimal
-  evolucao_emissoes: ({ mes: string } & Par)[]
+  evolucao_emissoes: ({ mes: string; validado_tco2e: Decimal } & Par)[]
   evolucao_transacoes: { mes: string; transacoes: number; tco2e: Decimal; valor: Decimal }[]
   por_tipo_projeto: ({ tipo: string } & Par)[]
-  top_projetos: { id_projeto: number; nome: string; emitido_tco2e: Decimal; comercializado_tco2e: Decimal }[]
+  top_projetos: { id_projeto: number; nome: string; validado_tco2e: Decimal; comercializado_tco2e: Decimal }[]
 }
-export interface LinhaRelatorio {
-  id_projeto: number; nome: string; tipo: string | null; status: StatusProjeto; id_empresa: number
-  creditos: number; emitido_tco2e: Decimal; comercializado_tco2e: Decimal
+export interface Agregado {
+  creditos: number; gerado_tco2e: Decimal; validado_tco2e: Decimal; pendente_tco2e: Decimal; reprovado_tco2e: Decimal
+  cancelado_tco2e: Decimal; comercializado_tco2e: Decimal; valor_comercializado: Decimal; transacoes: number
+}
+export interface LinhaRelatorio extends Agregado {
+  id_projeto: number; nome: string; tipo: string | null; status: StatusProjeto; id_empresa: number; empresa: string; certificadora: string | null
+}
+export interface FiltrosRelatorio {
+  data_inicio?: string; data_fim?: string; id_projeto?: number; tipo?: string; status_projeto?: string
+  id_empresa?: number; id_certificadora?: number; origem?: string; situacao?: string
+}
+export interface RelatorioAmbiental {
+  filtros: FiltrosRelatorio
+  totais: Agregado & { co2_evitado_tco2e: Decimal }
+  por_projeto: LinhaRelatorio[]
+  por_mes: (Agregado & { mes: string })[]
+  por_tipo: (Agregado & { tipo: string })[]
+  monitoramentos: { id_projeto: number; nome: string; monitoramentos: number; emissao_tco2e: Decimal; reducao_tco2e: Decimal; remocao_tco2e: Decimal; saldo_liquido_tco2e: Decimal }[]
 }

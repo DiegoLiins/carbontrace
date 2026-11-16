@@ -47,7 +47,8 @@ Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql
 
 Fora do site: `python -m app.auditoria_hash [--json] [--registrar]` (saída 0 = íntegra, 1 = inconsistências, 2 = erro). Códigos de inconsistência: `FORMATO_HASH`, `INICIO_DA_CADEIA`, `ENCADEAMENTO_QUEBRADO`, `HASH_DIVERGENTE`, `REFERENCIA_DIVERGENTE`, `TRANSACAO_NAO_CONCLUIDA`, `DADOS_DIVERGENTES`, `REGISTRO_DUPLICADO`, `DATA_FORA_DE_ORDEM`, `DATA_DIVERGENTE` (registrado_em × aprovação do Auditor, tolerância de 60 s) e `TRANSACAO_SEM_REGISTRO`.
 | GET | `/logs` | Auditor, Administrador | `log_auditoria` |
-| GET | `/dashboard` · `/relatorios/co2` · `/relatorios/co2.csv` | autenticado | Indicadores e relatório de CO₂ |
+| GET | `/dashboard` | autenticado | Indicadores globais: projetos (total, pendentes, aprovados, rejeitados), créditos (gerados, validados, disponíveis, em anúncios, comercializados — lotes e tCO₂e separados), transações e CO₂ evitado (só créditos validados) |
+| GET | `/relatorios/ambiental` · `/relatorios/co2` · `/relatorios/co2.csv` | autenticado (projetos visíveis ao usuário) | Relatório com filtros `data_inicio`, `data_fim`, `id_projeto`, `tipo`, `status_projeto`, `id_empresa`, `id_certificadora`, `origem`, `situacao`: totais, por projeto, por mês, por tipo e medições dos monitoramentos. `co2` e o CSV trazem a visão por projeto. Período invertido → 400 `PERIODO_INVALIDO` |
 | GET | `/api/health` (e `/health`) | público | Saúde da API e do banco (latência) |
 | GET | `/api/health/banco` | ADMINISTRADOR | Diagnóstico da conexão: schema, privilégios, pool (veja `CONEXAO_BANCO.md`) |
 

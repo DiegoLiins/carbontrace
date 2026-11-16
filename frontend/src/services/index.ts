@@ -1,6 +1,6 @@
 import { api, qs } from './api'
 import type {
-  AuditoriaLedger, Carteira, Certificadora, Credito, Dashboard, EloLedger, Empresa, EventoProjeto, Evidencia, LinhaRelatorio, Log, Metodologia, Monitoramento,
+  AuditoriaLedger, Carteira, FiltrosRelatorio, RelatorioAmbiental, Certificadora, Credito, Dashboard, EloLedger, Empresa, EventoProjeto, Evidencia, LinhaRelatorio, Log, Metodologia, Monitoramento,
   Oferta, Pagina, Perfil, Projeto, ProjetoEntrada, ProjetoResumo, StatusProjeto, Transacao, Usuario, UsuarioResumo, ValidacaoCredito, Verificacao,
   VerificacaoTransacao,
   Movimentacao, ResumoCredito,
@@ -104,6 +104,7 @@ export const validacaoService = {
 
 export const relatoriosService = {
   dashboard: () => api.get<Dashboard>('/dashboard'),
-  co2: () => api.get<LinhaRelatorio[]>('/relatorios/co2'),
-  baixarCsv: () => api.download('/relatorios/co2.csv', 'relatorio-co2.csv'),
+  co2: (f: FiltrosRelatorio = {}) => api.get<LinhaRelatorio[]>(`/relatorios/co2${qs({ ...f })}`),
+  ambiental: (f: FiltrosRelatorio = {}) => api.get<RelatorioAmbiental>(`/relatorios/ambiental${qs({ ...f })}`),
+  baixarCsv: (f: FiltrosRelatorio = {}) => api.download(`/relatorios/co2.csv${qs({ ...f })}`, 'relatorio-co2.csv'),
 }
