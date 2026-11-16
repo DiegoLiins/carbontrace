@@ -136,6 +136,8 @@ def test_movimentacoes_rastreiam_o_credito(client, cenario, fabrica):
     assert {e["id_transacao"] for e in comprador if e["id_transacao"]} == {t["id_transacao"], reprovada["id_transacao"]}
     outro = client.get(f"/api/creditos/{cid}/movimentacoes", headers=fabrica.usuario("COMPRADOR")["headers"]).json()
     assert not [e for e in outro if e["id_transacao"]] and outro[0]["tipo"] == "EMISSAO"
+    validacao = next(e for e in outro if e["tipo"] == "VALIDACAO_APROVADA")
+    assert validacao["descricao"] is None and validacao["usuario"] is None
     auditor = client.get(f"/api/creditos/{cid}/movimentacoes", headers=cenario["auditor"]["headers"]).json()
     assert len([e for e in auditor if e["id_transacao"]]) == 3
 

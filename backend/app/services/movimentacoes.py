@@ -66,7 +66,9 @@ def listar(db: Session, id_credito: int, usuario: Usuario) -> list[dict]:
         d = log.detalhes or {}
         eventos.append({
             "tipo": {validacao.APROVAR: "VALIDACAO_APROVADA", validacao.REPROVAR: "VALIDACAO_REPROVADA"}.get(log.acao, "CANCELAMENTO"),
-            "data_hora": log.data_hora, "usuario": log.usuario, "descricao": d.get("justificativa"),
+            "data_hora": log.data_hora,
+            # Justificativa e auditor seguem a mesma regra de /creditos/{id}/validacoes.
+            "usuario": log.usuario if completo else None, "descricao": d.get("justificativa") if completo else None,
             "quantidade": d.get("quantidade_liberada", d.get("quantidade_tco2e")) if log.acao == validacao.APROVAR else None,
         })
 
