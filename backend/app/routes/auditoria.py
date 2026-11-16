@@ -8,7 +8,7 @@ from app.auth.deps import exigir_perfis, ip_cliente, usuario_atual
 from app.core.database import get_db
 from app.models import HistoricoLedger, LogAuditoria, Perfil, Usuario
 from app.schemas import (
-    CreditoOut, LedgerOut, LogOut, PaginaOut, ValidacaoEntrada, ValidacaoOut, VerificacaoOut, VerificacaoTransacaoOut,
+    AuditoriaLedgerOut, CreditoOut, LedgerOut, LogOut, PaginaOut, ValidacaoEntrada, ValidacaoOut, VerificacaoOut, VerificacaoTransacaoOut,
 )
 from app.services import ledger, validacao
 from app.services import transacoes as svc_transacoes
@@ -29,6 +29,12 @@ def listar_ledger(pagina: int = Query(default=1, ge=1), tamanho: int = Query(def
 @router.post("/ledger/verificar", response_model=VerificacaoOut, summary="Verificar a cadeia inteira (RF07)")
 def verificar(request: Request, db: Session = Depends(get_db), usuario: Usuario = Depends(auditores)):
     return ledger.verificar_cadeia(db, usuario, ip_cliente(request))
+
+
+@router.get("/ledger/auditorias", response_model=list[AuditoriaLedgerOut], summary="Histórico das auditorias de HASH executadas")
+def historico_auditorias(limite: int = Query(default=50, ge=1, le=200), db: Session = Depends(get_db),
+                         _: Usuario = Depends(auditores)):
+    return ledger.historico_auditorias(db, limite)
 
 
 @router.get("/ledger/transacoes/{id_transacao}", response_model=VerificacaoTransacaoOut, summary="Verificar o HASH de uma transação")

@@ -91,11 +91,24 @@ export interface Transacao {
 
 export interface Pagina<T> { itens: T[]; total: number; pagina: number; tamanho: number }
 export interface EloLedger { id_historico: number; id_transacao: number; hash_anterior: string | null; hash_atual: string; dados_registro: Record<string, unknown>; registrado_em: string }
-export interface Verificacao {
-  integro: boolean; total_registros: number; registros_integros: number; executado_em: string
-  divergencias: { id_historico: number | null; id_transacao: number | null; motivo: string }[]
+export interface Divergencia {
+  codigo: string; motivo: string; id_historico: number | null; id_transacao: number | null
+  esperado: string | null; encontrado: string | null; campos: string[]
 }
-export interface VerificacaoTransacao { id_transacao: number; registrado: boolean; integro: boolean; hash_atual: string | null; motivos: string[] }
+export interface EventoLedger {
+  id_historico: number; id_transacao: number; tipo: string | null; id_usuario: number | null; id_auditor: number | null
+  data_transacao: string | null; registrado_em: string; hash_anterior: string | null; hash_atual: string; integro: boolean; codigos: string[]
+}
+export interface Verificacao {
+  integro: boolean; algoritmo: string; total_registros: number; registros_integros: number; transacoes_concluidas: number
+  primeira_quebra: number | null; resumo: Record<string, number>; divergencias: Divergencia[]; eventos: EventoLedger[]
+  executado_em: string; id_log: number | null
+}
+export interface AuditoriaLedger {
+  id_log: number; data_hora: string; usuario: UsuarioResumo | null
+  detalhes: { integro: boolean; total_registros: number; registros_integros: number; divergencias: number; primeira_quebra: number | null; registros_envolvidos?: number[]; transacoes_envolvidas?: number[] } | null
+}
+export interface VerificacaoTransacao { id_transacao: number; registrado: boolean; integro: boolean; hash_atual: string | null; motivos: string[]; codigos: string[] }
 export interface EventoProjeto { id_log: number; acao: string; entidade: string; id_registro_afetado: string | null; detalhes: unknown; data_hora: string; usuario: UsuarioResumo | null }
 export interface Log { id_log: number; id_usuario: number | null; acao: string; entidade: string; id_registro_afetado: string | null; detalhes: unknown; data_hora: string; endereco_ip: string | null }
 

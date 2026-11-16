@@ -42,7 +42,10 @@ Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql
 | GET | `/creditos/{id}/validacoes` | Auditor, Administrador, empresa emissora | Decisões sobre um crédito |
 | GET | `/transacoes?status` · `/transacoes/{id}` | autenticado (escopo por perfil) | Listar / detalhar |
 | GET | `/ledger` · `/ledger/transacoes/{id}` | Auditor, Administrador | Elos SHA-256 / verificação de uma transação |
-| POST | `/ledger/verificar` | Auditor, Administrador | Verifica a cadeia inteira |
+| POST | `/ledger/verificar` | Auditor, Administrador | Auditoria da cadeia inteira (somente leitura; o resultado vai para o `log_auditoria`). Devolve `integro`, `primeira_quebra`, `resumo` por código, `divergencias` (código, registro, transação, esperado × encontrado, campos) e `eventos` (id, tipo, usuário, auditor, datas, hashes) |
+| GET | `/ledger/auditorias` | Auditor, Administrador | Histórico das auditorias de HASH executadas |
+
+Fora do site: `python -m app.auditoria_hash [--json] [--registrar]` (saída 0 = íntegra, 1 = inconsistências, 2 = erro). Códigos de inconsistência: `FORMATO_HASH`, `INICIO_DA_CADEIA`, `ENCADEAMENTO_QUEBRADO`, `HASH_DIVERGENTE`, `REFERENCIA_DIVERGENTE`, `TRANSACAO_NAO_CONCLUIDA`, `DADOS_DIVERGENTES`, `REGISTRO_DUPLICADO`, `DATA_FORA_DE_ORDEM`, `DATA_DIVERGENTE` (registrado_em × aprovação do Auditor, tolerância de 60 s) e `TRANSACAO_SEM_REGISTRO`.
 | GET | `/logs` | Auditor, Administrador | `log_auditoria` |
 | GET | `/dashboard` · `/relatorios/co2` · `/relatorios/co2.csv` | autenticado | Indicadores e relatório de CO₂ |
 | GET | `/api/health` (e `/health`) | público | Saúde da API e do banco (latência) |

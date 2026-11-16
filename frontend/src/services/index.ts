@@ -1,6 +1,6 @@
 import { api, qs } from './api'
 import type {
-  Carteira, Certificadora, Credito, Dashboard, EloLedger, Empresa, EventoProjeto, Evidencia, LinhaRelatorio, Log, Metodologia, Monitoramento,
+  AuditoriaLedger, Carteira, Certificadora, Credito, Dashboard, EloLedger, Empresa, EventoProjeto, Evidencia, LinhaRelatorio, Log, Metodologia, Monitoramento,
   Oferta, Pagina, Perfil, Projeto, ProjetoEntrada, ProjetoResumo, StatusProjeto, Transacao, Usuario, UsuarioResumo, ValidacaoCredito, Verificacao,
   VerificacaoTransacao,
   Movimentacao, ResumoCredito,
@@ -90,6 +90,7 @@ export const transacoesService = {
 export const auditoriaService = {
   ledger: (pagina = 1, tamanho = 20) => api.get<Pagina<EloLedger>>(`/ledger${qs({ pagina, tamanho })}`),
   verificar: () => api.post<Verificacao>('/ledger/verificar'),
+  auditorias: () => api.get<AuditoriaLedger[]>('/ledger/auditorias'),
   verificarTransacao: (id: number) => api.get<VerificacaoTransacao>(`/ledger/transacoes/${id}`),
   logs: (pagina = 1, acao?: string) => api.get<Pagina<Log>>(`/logs${qs({ pagina, acao })}`),
 }

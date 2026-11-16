@@ -40,6 +40,9 @@ Respostas do Diego (15/11/2026) às pendências P1–P7 do [mapeamento](MAPEAMEN
   - recalcula a cadeia;
   - compara `dados_registro` com o estado atual da transação e dos itens;
   - avisa sobre transações concluídas sem registro no ledger;
+  - confere a sequência: início da cadeia, formato do HASH, registro duplicado, referência trocada, transação não concluída e datas fora de ordem;
+  - `registrado_em` não entra no HASH; é conferido contra `auditoria_transacao.data_auditoria` da aprovação (imutável), com tolerância de 60 s;
+  - só lê os registros históricos; também roda fora do site com `python -m app.auditoria_hash`;
   - cada execução fica gravada no `log_auditoria`.
 - **Log de auditoria:** login (inclusive falhas, com `id_usuario` nulo), cadastros, aprovações, transações e verificações.
 - **Evidências:** `caminho_arquivo` guarda um link `http(s)` para o documento; não há upload de arquivos.

@@ -116,6 +116,8 @@ Gerenciamento de créditos (Prompt 09): a situação é derivada, sem novo statu
 
 Marketplace (Prompt 10): só o perfil VENDEDOR anuncia e cancela anúncios (Comprador compra e transfere). O marketplace lista só créditos VALIDADO. O pedido trava o anúncio (`FOR UPDATE`, após encerrar o snapshot) e desconta os pedidos PENDENTES: a soma dos pedidos nunca passa de `quantidade_restante`, e cada empresa tem no máximo um pedido pendente por anúncio (`PEDIDO_DUPLICADO`). Nada é gravado em carteira no pedido; o saldo só muda na aprovação do Auditor, em uma única transação (rollback total em falha). CHECKs, `uk_item_transacao_credito` e triggers do banco são a última barreira.
 
+Auditoria de HASH (Prompt 11): padrão inalterado (SHA-256 de `hash_anterior` + JSON canônico). `ledger.auditar` só lê; `verificar_cadeia` grava apenas o resumo em `log_auditoria` (`VERIFICAR_LEDGER`). Inconsistências têm código, registro, transação e esperado × encontrado. `registrado_em` é conferido contra a data da aprovação em `auditoria_transacao`. CLI: `python -m app.auditoria_hash`. Cadeia de hashes para rastreabilidade, não blockchain distribuída; só transações entram no ledger (`id_transacao` obrigatório).
+
 Visibilidade de projetos: Administrador e Auditor veem todos; Vendedor/Comprador veem os da própria empresa e os `APROVADO`/`SUSPENSO`; Certificadora vê os designados e os `APROVADO`/`SUSPENSO` (detalhe em `docs/AUTENTICACAO_PERMISSOES.md`).
 | Auditoria: validação de créditos (saldo bloqueado até a decisão), transações pendentes e histórico de validações | `/auditoria` | Administrador (consulta), Auditor |
 | Histórico de integridade (ledger SHA-256) | `/integridade` | Administrador, Auditor |

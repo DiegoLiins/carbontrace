@@ -68,7 +68,7 @@ Legenda: ✔ permitido, — negado (403). Sem token, todas as rotas abaixo respo
 | Validação de créditos (decidir) | `POST /creditos/{id}/validacao` | — | — | — | ✔ | — |
 | Validação de créditos (consultar) | `GET /validacoes/pendentes`, `GET /validacoes` | ✔ | — | — | ✔ | — |
 | Decisões de um crédito | `GET /creditos/{id}/validacoes` | ✔ | empresa emissora | empresa emissora | ✔ | — |
-| Ledger e logs | `GET /ledger`, `POST /ledger/verificar`, `GET /logs` | ✔ | — | — | ✔ | — |
+| Ledger e logs | `GET /ledger`, `POST /ledger/verificar`, `GET /ledger/auditorias`, `GET /logs` | ✔ | — | — | ✔ | — |
 | Saúde | `GET /health/banco` | ✔ | — | — | — | — |
 
 **Visibilidade de projetos** (vale para `GET /projetos`, detalhe, monitoramentos, evidências, histórico e `/relatorios/co2`):
