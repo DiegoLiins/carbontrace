@@ -135,7 +135,10 @@ def test_registro_falso_com_hash_valido_e_detectado(client, cenario, cadeia):
                        "AND resultado = 'APROVADA'))", cadeia["transacoes"][0], ultimo, calcular_hash(ultimo, dados),
                        json.dumps(dados), cadeia["transacoes"][0])
     r = verificar(client, cenario)
-    assert [(d["id_historico"], d["codigo"]) for d in r["divergencias"]] == [(forjado, "REGISTRO_DUPLICADO")]
+    # A data copiada da transação antiga pode também ficar fora de ordem (depende do segundo em que os elos foram gravados).
+    achados = {(d["id_historico"], d["codigo"]) for d in r["divergencias"]}
+    assert (forjado, "REGISTRO_DUPLICADO") in achados
+    assert achados <= {(forjado, "REGISTRO_DUPLICADO"), (forjado, "DATA_FORA_DE_ORDEM")}
 
 
 def test_verificacao_de_uma_transacao_aponta_o_problema(client, cenario, cadeia):

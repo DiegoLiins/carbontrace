@@ -1,5 +1,7 @@
 # CarbonTrace
 
+> Documentação técnica completa: [docs/DOCUMENTACAO_TECNICA.md](docs/DOCUMENTACAO_TECNICA.md).
+
 > Antes de contribuir, leia o [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) (requisitos, arquitetura e regras permanentes do projeto).
 
 Plataforma acadêmica de rastreabilidade e comercialização de créditos de carbono: cadastro de usuários e perfis, projetos ambientais, geração e validação de créditos, compra e venda, auditoria de integridade por HASH, relatórios de CO₂ evitado e dashboard.

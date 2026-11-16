@@ -91,3 +91,10 @@ Testes parametrizados contam uma vez por caso. "Manual" indica verificação fei
 - **Token no `localStorage`:** um XSS conseguiria lê-lo. A CSP nova reduz esse risco; usar cookie `HttpOnly` exigiria mudar a autenticação.
 - **dnspython** e **react-router**: registrados acima.
 - A imagem Docker do frontend não foi reconstruída localmente (limite de downloads do Docker Hub); o `nginx.conf` novo foi aplicado no container em execução para a verificação manual.
+
+## Atualização (Prompt 16)
+
+- Na reexecução completa para a documentação final, `test_registro_falso_com_hash_valido_e_detectado` falhou 1 vez
+  (e 1 em 3 execuções isoladas): o registro forjado copia a data de uma transação antiga e, conforme o segundo em que os
+  elos foram gravados, a auditoria também aponta `DATA_FORA_DE_ORDEM` nele, o que é correto. O teste exigia só
+  `REGISTRO_DUPLICADO`; foi corrigido para aceitar os dois códigos, sempre no registro forjado. A auditoria não mudou.
