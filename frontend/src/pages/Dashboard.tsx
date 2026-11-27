@@ -5,7 +5,8 @@ import { AlternarUnidade, type Unidade } from '../components/dashboard/AlternarU
 import { Indicador } from '../components/dashboard/Indicador'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
-import { relatoriosService } from '../services'
+import { relatoriosService, transacoesService } from '../services'
+import { resumoCompras } from '../utils/compras'
 import type { Perfil } from '../types'
 import { MODO_DEMONSTRACAO } from '../utils/ambiente'
 import { inteiro, moeda, numero, PERFIS, status as rotulo, tipoProjeto, toneladas } from '../utils/format'
@@ -19,7 +20,7 @@ const n = (v: string | number) => Number(v)
 const ATALHOS: Record<Perfil, { to: string; label: string; icone: NomeIcone }[]> = {
   ADMINISTRADOR: [{ to: '/empresas', label: 'Aprovar empresas', icone: 'loja' }, { to: '/usuarios', label: 'Gerenciar usuários', icone: 'usuarios' }],
   VENDEDOR: [{ to: '/projetos/novo', label: 'Cadastrar projeto', icone: 'mais' }, { to: '/creditos', label: 'Minha carteira', icone: 'moeda' }],
-  COMPRADOR: [{ to: '/mercado', label: 'Explorar marketplace', icone: 'loja' }, { to: '/transacoes', label: 'Minhas transações', icone: 'setas' }],
+  COMPRADOR: [{ to: '/comprar', label: 'Comprar créditos', icone: 'loja' }, { to: '/minhas-compras', label: 'Minhas compras', icone: 'documento' }],
   AUDITOR: [{ to: '/auditoria', label: 'Transações pendentes', icone: 'escudo' }, { to: '/integridade', label: 'Cadeia de HASH', icone: 'cadeia' }],
   CERTIFICADORA: [{ to: '/certificacao', label: 'Projetos e monitoramentos', icone: 'check' }],
 }
@@ -30,6 +31,24 @@ function Secao({ titulo, descricao }: { titulo: string; descricao: string }) {
       <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">{titulo}</h2>
       <p className="text-xs text-slate-500">{descricao}</p>
     </div>
+  )
+}
+
+function ResumoComprador() {
+  const { dados, erro } = useApi('dashboard-compras', () => transacoesService.listar(undefined, 'compras'))
+  if (erro) return <Alert>{erro}</Alert>
+  if (!dados) return <Carregando />
+  const r = resumoCompras(dados)
+  return (
+    <>
+      <Secao titulo="Minhas compras" descricao="Totais da sua empresa: só entram compras concluídas (aprovadas pelo Auditor)." />
+      <div className="mb-2 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Indicador titulo="Compras concluídas" valor={inteiro(r.concluidas)} unidade="compras" icone="check" />
+        <Indicador titulo="CO₂ compensado" valor={numero(r.tco2e)} unidade="tCO₂e" tom="azul" icone="folha" ajuda="Soma das toneladas das compras concluídas." />
+        <Indicador titulo="Valor investido" valor={moeda(r.valor)} unidade="" tom="violeta" icone="moeda" />
+        <Indicador titulo="Em auditoria" valor={inteiro(r.pendentes)} unidade="pedidos" tom="ambar" icone="relogio" ajuda="Pedidos aguardando a aprovação do Auditor." />
+      </div>
+    </>
   )
 }
 
@@ -64,6 +83,8 @@ export default function Dashboard() {
         acoes={ATALHOS[usuario.perfil].map((a) => (
           <ButtonLink key={a.to} to={a.to} variant="secondary"><Icone nome={a.icone} className="h-4 w-4" />{a.label}</ButtonLink>
         ))} />
+
+      {usuario.perfil === 'COMPRADOR' && <div className="mb-6"><ResumoComprador /></div>}
 
       <Alert tipo="info">
         <strong>Créditos ≠ toneladas.</strong> Cada <strong>crédito</strong> é um lote emitido para um projeto (na aprovação do projeto ou de um monitoramento), com sua própria quantidade de <strong>tCO₂e</strong>, que pode ser vendida em partes. Por isso, os indicadores mostram separadamente a <em>quantidade de lotes</em> e a <em>soma de toneladas</em>.

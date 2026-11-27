@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.models import ResultadoAuditoria
 from app.schemas.base import ORMModel, Preco, Quantidade
 from app.schemas.organizacoes import EmpresaResumo
+from app.schemas.projetos import ProjetoResumo
 from app.schemas.usuarios import UsuarioResumo
 
 
@@ -31,6 +32,7 @@ class CreditoResumo(ORMModel):
     id_credito: int
     codigo_rastreabilidade: str
     id_projeto: int
+    projeto: ProjetoResumo
 
 
 class ItemTransacaoOut(ORMModel):

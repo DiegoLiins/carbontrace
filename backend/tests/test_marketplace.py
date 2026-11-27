@@ -191,3 +191,14 @@ def test_banco_barra_saldo_negativo_e_venda_duplicada(client, cenario):
     with pytest.raises(pymysql.err.MySQLError):
         executar("UPDATE transacao SET status = 'PENDENTE' WHERE id_transacao = %s", t["id_transacao"])
     assert saldo(client, cenario["vendedor"]) == 90 and saldo(client, cenario["comprador"]) == 10
+
+
+def test_dados_da_vitrine_e_do_comprovante(client, cenario):
+    o = anuncio(client, cenario)
+    assert {"localizacao", "certificadora"} <= o["credito"]["projeto"].keys()
+    assert o["credito"]["projeto"]["certificadora"]["nome"]
+    t = comprar(client, cenario, "5").json()
+    assert t["itens"][0]["credito"]["projeto"]["id_projeto"] == cenario["projeto"]["id_projeto"]
+    auditar(client, cenario, t["id_transacao"])
+    v = client.get(f"/api/ledger/transacoes/{t['id_transacao']}", headers=cenario["comprador"]["headers"]).json()
+    assert v["registrado"] and v["integro"] and len(v["hash_atual"]) == 64

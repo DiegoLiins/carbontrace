@@ -25,7 +25,10 @@ export interface Usuario extends UsuarioResumo {
   empresa: EmpresaResumo | null; certificadora: CertificadoraResumo | null
 }
 
-export interface ProjetoResumo { id_projeto: number; nome: string; tipo: string | null; status: StatusProjeto; id_empresa: number; empresa: EmpresaResumo }
+export interface ProjetoResumo {
+  id_projeto: number; nome: string; tipo: string | null; status: StatusProjeto; id_empresa: number; empresa: EmpresaResumo
+  localizacao?: string | null; certificadora?: CertificadoraResumo | null
+}
 export interface Projeto extends ProjetoResumo {
   descricao: string | null; localizacao: string | null; area_hectares: Decimal | null
   data_inicio: string | null; data_termino_prevista: string | null; data_termino_real: string | null; criado_em: string | null
@@ -81,7 +84,7 @@ export interface Oferta {
   status: StatusOferta; criado_em: string
 }
 
-export interface ItemTransacao { id_credito: number; quantidade: Decimal; preco_unitario: Decimal | null; credito: { id_credito: number; codigo_rastreabilidade: string; id_projeto: number } }
+export interface ItemTransacao { id_credito: number; quantidade: Decimal; preco_unitario: Decimal | null; credito: { id_credito: number; codigo_rastreabilidade: string; id_projeto: number; projeto: ProjetoResumo } }
 export interface AuditoriaTransacao { id_auditoria: number; resultado: 'APROVADA' | 'REPROVADA' | 'PENDENTE'; parecer: string | null; data_auditoria: string; auditor: UsuarioResumo }
 export interface Transacao {
   id_transacao: number; tipo: 'COMPRA_VENDA' | 'TRANSFERENCIA'; status: StatusTransacao; data_transacao: string; descricao: string | null

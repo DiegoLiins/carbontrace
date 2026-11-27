@@ -77,7 +77,7 @@ export default function AppLayout() {
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <div className="hidden w-64 shrink-0 bg-emerald-950 lg:block">
+      <div className="hidden w-64 shrink-0 bg-emerald-950 lg:block print:!hidden">
         <aside className={`${lateral} sticky top-0 h-screen`}>
           <div className="px-6 py-5"><Marca /></div>
           <Menu />
@@ -102,18 +102,18 @@ export default function AppLayout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 print:hidden flex items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
           <button onClick={() => setAberto(true)} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100" aria-label="Abrir menu">
             <Icone nome="menu" className="h-6 w-6" />
           </button>
           <span className="font-bold text-brand-800">CarbonTrace</span>
           {usuario ? <Badge valor={usuario.perfil}>{PERFIS[usuario.perfil]}</Badge> : <span />}
         </header>
-        <AvisoDemonstrativo />
+        <div className="print:hidden"><AvisoDemonstrativo /></div>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8">
           <Outlet />
         </main>
-        <footer className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-400 md:px-8">
+        <footer className="print:hidden border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-400 md:px-8">
           CarbonTrace · projeto acadêmico · as permissões exibidas na interface são apenas navegação; a autorização é verificada no backend.
         </footer>
       </div>

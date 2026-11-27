@@ -106,6 +106,8 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 | Detalhes do projeto (monitoramentos, créditos, evidências) | `/projetos/:id` | todos |
 | Créditos e carteira da empresa | `/creditos` | todos |
 | Detalhes do crédito (anúncios, anunciar, transferir) | `/creditos/:id` | todos |
+| Comprar créditos (vitrine em cartões) e finalizar compra | `/comprar`, `/comprar/:id` | Comprador, Vendedor |
+| Minhas compras e comprovante (HASH do ledger, imprimir/PDF) | `/minhas-compras`, `/minhas-compras/:id` | Comprador, Vendedor |
 | Marketplace (ofertas) | `/mercado` | Administrador, Vendedor, Comprador |
 | Histórico de transações | `/transacoes` | todos (escopo definido pelo backend) |
 | Certificação de projetos e monitoramentos | `/certificacao` | Certificadora |
@@ -113,6 +115,8 @@ HTTP → routes → services → repositories → models (ORM) → MySQL
 Validação de créditos (Prompt 08): crédito nasce com saldo em `carteira_credito.quantidade_bloqueada`; só o Auditor aprova (libera) ou reprova (cancela), com justificativa gravada em `log_auditoria` (imutável por trigger). Sem mudança de schema.
 
 Gerenciamento de créditos (Prompt 09): a situação é derivada, sem novo status no banco. VALIDADO só com `APROVAR_CREDITO` registrado em `log_auditoria`; crédito sem decisão (inclusive inserido direto no banco) é PENDENTE_VALIDACAO, vai para a fila do Auditor e fica fora do mercado. Anunciar, comprar, transferir e concluir transação exigem crédito validado. `credito.status` segue o ENUM oficial; `VENDIDO` só quando nenhum saldo resta na emissora, nunca por venda parcial. Quantidades atuais vêm de `carteira_credito`; o histórico de movimentações combina `oferta`, `transacao`/`item_transacao`, `historico_ledger` e `log_auditoria`.
+
+Área de compras: a vitrine `/comprar` mostra os anúncios em cartões (projeto, tipo, padrão/certificadora, local, preço por tCO₂e, disponível) com filtros; a finalização cria o pedido PENDENTE pelo mesmo `POST /api/transacoes/compras`. `/minhas-compras` mostra o andamento (Pedido enviado → Em auditoria → Concluída/Cancelada/Reprovada), permite cancelar o pedido pendente e abre o comprovante, que traz o HASH (`GET /api/ledger/transacoes/{id}`) e o botão “Conferir integridade”. O Dashboard do Comprador soma compras concluídas, tCO₂e compensadas e valor investido. Não há pagamento real: a compra é concluída pela aprovação do Auditor. Sem mudança no banco: só os schemas de resposta passaram a incluir `projeto` (localização e certificadora) nos itens da transação.
 
 Marketplace (Prompt 10): só o perfil VENDEDOR anuncia e cancela anúncios (Comprador compra e transfere). O marketplace lista só créditos VALIDADO. O pedido trava o anúncio (`FOR UPDATE`, após encerrar o snapshot) e desconta os pedidos PENDENTES: a soma dos pedidos nunca passa de `quantidade_restante`, e cada empresa tem no máximo um pedido pendente por anúncio (`PEDIDO_DUPLICADO`). Nada é gravado em carteira no pedido; o saldo só muda na aprovação do Auditor, em uma única transação (rollback total em falha). CHECKs, `uk_item_transacao_credito` e triggers do banco são a última barreira.
 

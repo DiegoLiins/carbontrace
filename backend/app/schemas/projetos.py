@@ -45,6 +45,8 @@ class ProjetoResumo(ORMModel):
     status: str
     id_empresa: int
     empresa: EmpresaResumo
+    localizacao: str | None = None
+    certificadora: CertificadoraResumo | None = None
 
 
 class ProjetoOut(ProjetoResumo):
