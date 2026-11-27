@@ -1,9 +1,10 @@
 import type { Perfil } from '../types'
 
 const nf = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const nf4 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 const cf = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
-export const toneladas = (v: string | number | null | undefined) => `${nf.format(Number(v ?? 0))} tCO₂e`
+export const toneladas = (v: string | number | null | undefined) => `${nf4.format(Number(v ?? 0))} tCO₂e`
 export const numero = (v: string | number | null | undefined) => nf.format(Number(v ?? 0))
 export const inteiro = (v: number) => v.toLocaleString('pt-BR')
 export const moeda = (v: string | number | null | undefined) => cf.format(Number(v ?? 0))
