@@ -6,7 +6,7 @@ import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
 import { creditosService, transacoesService } from '../services'
 import { data, moeda, numero, tipoProjeto, toneladas } from '../utils/format'
-import { livre } from '../utils/compras'
+import { livre, totalCompra } from '../utils/compras'
 
 /** Finalização da compra: quantidade, valor total, resumo e confirmação. Cria o pedido PENDENTE. */
 export default function FinalizarCompra() {
@@ -31,7 +31,7 @@ export default function FinalizarCompra() {
 
   const maximo = Number(livre(oferta))
   const quantidade = Number(qtd || 0)
-  const total = quantidade * Number(oferta.preco_tco2e)
+  const total = totalCompra(qtd || 0, oferta.preco_tco2e)
   const p = oferta.credito.projeto
 
   async function confirmar(e: FormEvent) {

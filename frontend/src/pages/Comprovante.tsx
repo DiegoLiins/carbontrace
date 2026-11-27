@@ -5,6 +5,7 @@ import { useAcao } from '../hooks/useAcao'
 import { useApi } from '../hooks/useApi'
 import { auditoriaService, transacoesService } from '../services'
 import type { VerificacaoTransacao } from '../types'
+import { totalCompra } from '../utils/compras'
 import { dataHora, moeda, tipoProjeto, toneladas } from '../utils/format'
 import { useState } from 'react'
 
@@ -80,7 +81,7 @@ export default function Comprovante() {
                     </td>
                     <td className="td text-right">{toneladas(i.quantidade)}</td>
                     <td className="td text-right">{moeda(i.preco_unitario)}</td>
-                    <td className="td pr-0 text-right">{moeda(Number(i.quantidade) * Number(i.preco_unitario ?? 0))}</td>
+                    <td className="td pr-0 text-right">{moeda(totalCompra(i.quantidade, i.preco_unitario ?? 0))}</td>
                   </tr>
                 ))}
               </tbody>
