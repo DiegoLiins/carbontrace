@@ -157,7 +157,7 @@ export function PainelAuditor() {
 
 /** Certificadora: projetos aguardando a decisão dela e o histórico de decisões. */
 export function PainelCertificadora() {
-  const projetos = useApi('dashboard-certificacao', () => projetosService.listar())
+  const projetos = useApi('dashboard-certificacao', () => projetosService.listar({ meus: true }))
   if (projetos.erro) return <Alert>{projetos.erro}</Alert>
   if (!projetos.dados) return <Carregando />
   const p = projetos.dados
