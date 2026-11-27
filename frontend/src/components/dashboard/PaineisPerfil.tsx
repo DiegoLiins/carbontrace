@@ -120,7 +120,7 @@ export function PainelVendedor() {
 /** Auditor: o que está esperando decisão e a última verificação da cadeia de HASH. */
 export function PainelAuditor() {
   const creditos = useApi('dashboard-validacoes', () => validacaoService.pendentes())
-  const pedidos = useApi('dashboard-pendentes', () => transacoesService.listar('PENDENTE'))
+  const pedidos = useApi('dashboard-pendentes', () => transacoesService.listar('PENDENTE').then((l) => l.filter((t) => t.tipo === 'COMPRA_VENDA')))
   const verificacoes = useApi('dashboard-verificacoes', () => auditoriaService.auditorias())
   const erro = creditos.erro ?? pedidos.erro ?? verificacoes.erro
   if (erro) return <Alert>{erro}</Alert>
