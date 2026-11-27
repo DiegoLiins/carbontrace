@@ -103,7 +103,7 @@ export function PainelVendedor() {
 
       <Secao titulo="Créditos e vendas" descricao="Saldo da carteira, anúncios ativos e vendas concluídas (aprovadas pelo Auditor)." />
       <Grade>
-        <Indicador titulo="Saldo em carteira" valor={numero(soma(carteira.dados, (c) => c.quantidade_disponivel))} unidade="tCO₂e" icone="moeda" tom="teal" />
+        <Indicador titulo="Saldo em carteira" valor={numero(soma(carteira.dados.filter((c) => c.credito.status !== 'CANCELADO'), (c) => c.quantidade_disponivel))} unidade="tCO₂e" icone="moeda" tom="teal" />
         <Indicador titulo="Em anúncios" valor={numero(soma(ativas, (o) => o.quantidade_restante))} unidade="tCO₂e" icone="loja" tom="azul" secundario={`${inteiro(ativas.length)} anúncios ativos`} />
         <Indicador titulo="Vendido" valor={numero(v.tco2e)} unidade="tCO₂e" icone="setas" tom="violeta" secundario={`${inteiro(v.concluidas)} vendas · ${moeda(v.valor)} recebidos`} />
         <Indicador titulo="Pedidos em auditoria" valor={inteiro(v.pendentes)} unidade="pedidos" icone="relogio" tom="ambar" ajuda="Compras dos seus anúncios aguardando o Auditor." />
