@@ -17,7 +17,6 @@ import Empresas from './pages/Empresas'
 import Integridade from './pages/Integridade'
 import Login from './pages/Login'
 import FinalizarCompra from './pages/FinalizarCompra'
-import Mercado from './pages/Mercado'
 import MinhasCompras from './pages/MinhasCompras'
 import ProjetoDetalhes from './pages/ProjetoDetalhes'
 import ProjetoFormulario from './pages/ProjetoFormulario'
@@ -51,8 +50,8 @@ export default function App() {
             <Route path="projetos/:id/editar" element={<Protegida perfis={['VENDEDOR']}><ProjetoFormulario /></Protegida>} />
             <Route path="creditos" element={<Creditos />} />
             <Route path="creditos/:id" element={<CreditoDetalhes />} />
-            <Route path="mercado" element={<Protegida perfis={['ADMINISTRADOR', 'VENDEDOR', 'COMPRADOR']}><Mercado /></Protegida>} />
-            <Route path="comprar" element={<Protegida perfis={['COMPRADOR', 'VENDEDOR']}><Comprar /></Protegida>} />
+            <Route path="mercado" element={<Protegida perfis={['ADMINISTRADOR', 'VENDEDOR', 'COMPRADOR']}><Comprar /></Protegida>} />
+            <Route path="comprar" element={<Navigate to="/mercado" replace />} />
             <Route path="comprar/:id" element={<Protegida perfis={['COMPRADOR', 'VENDEDOR']}><FinalizarCompra /></Protegida>} />
             <Route path="minhas-compras" element={<Protegida perfis={['COMPRADOR', 'VENDEDOR']}><MinhasCompras /></Protegida>} />
             <Route path="minhas-compras/:id" element={<Protegida perfis={['COMPRADOR', 'VENDEDOR']}><Comprovante /></Protegida>} />

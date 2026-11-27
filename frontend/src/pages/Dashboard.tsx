@@ -20,7 +20,7 @@ const n = (v: string | number) => Number(v)
 const ATALHOS: Record<Perfil, { to: string; label: string; icone: NomeIcone }[]> = {
   ADMINISTRADOR: [{ to: '/empresas', label: 'Aprovar empresas', icone: 'loja' }, { to: '/usuarios', label: 'Gerenciar usuários', icone: 'usuarios' }],
   VENDEDOR: [{ to: '/projetos/novo', label: 'Cadastrar projeto', icone: 'mais' }, { to: '/creditos', label: 'Minha carteira', icone: 'moeda' }],
-  COMPRADOR: [{ to: '/comprar', label: 'Comprar créditos', icone: 'loja' }, { to: '/minhas-compras', label: 'Minhas compras', icone: 'documento' }],
+  COMPRADOR: [{ to: '/mercado', label: 'Comprar créditos', icone: 'loja' }, { to: '/minhas-compras', label: 'Minhas compras', icone: 'documento' }],
   AUDITOR: [{ to: '/auditoria', label: 'Transações pendentes', icone: 'escudo' }, { to: '/integridade', label: 'Cadeia de HASH', icone: 'cadeia' }],
   CERTIFICADORA: [{ to: '/certificacao', label: 'Projetos e monitoramentos', icone: 'check' }],
 }

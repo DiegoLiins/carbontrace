@@ -26,7 +26,7 @@ export default function MinhasCompras() {
   return (
     <>
       <PageHeader titulo="Minhas compras" subtitulo="Acompanhe cada pedido: enviado, em auditoria e concluído. Compras concluídas têm comprovante com o HASH do ledger."
-        acoes={<ButtonLink to="/comprar"><Icone nome="loja" className="h-4 w-4" />Comprar créditos</ButtonLink>} />
+        acoes={<ButtonLink to="/mercado"><Icone nome="loja" className="h-4 w-4" />Comprar créditos</ButtonLink>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Compras concluídas" valor={inteiro(r.concluidas)} icone="check" />
         <Stat label="tCO₂e compensadas" valor={toneladas(r.tco2e)} detalhe="Soma das compras concluídas" icone="folha" tom="azul" />
@@ -39,7 +39,7 @@ export default function MinhasCompras() {
       ]} />
       {(compras.erro || acao.erro) && <div className="mb-4"><Alert>{compras.erro ?? acao.erro}</Alert></div>}
       {compras.carregando ? <Carregando /> : !lista.length ? (
-        <Card><Vazio icone="loja" acao={<ButtonLink to="/comprar">Ver créditos à venda</ButtonLink>}>Nenhuma compra aqui ainda.</Vazio></Card>
+        <Card><Vazio icone="loja" acao={<ButtonLink to="/mercado">Ver créditos à venda</ButtonLink>}>Nenhuma compra aqui ainda.</Vazio></Card>
       ) : (
         <div className="space-y-4">
           {lista.map((t) => {

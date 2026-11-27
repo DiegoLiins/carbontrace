@@ -10,7 +10,7 @@ type Ordem = 'recentes' | 'menor-preco' | 'maior-preco' | 'maior-volume'
 
 /** Vitrine de compra: anúncios ativos de créditos validados, em cartões. */
 export default function Comprar() {
-  const { usuario } = useAuth()
+  const { usuario, tem } = useAuth()
   const ofertas = useApi('ofertas-vitrine', () => creditosService.ofertas())
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
@@ -30,8 +30,8 @@ export default function Comprar() {
 
   return (
     <>
-      <PageHeader titulo="Comprar créditos" subtitulo="Créditos de carbono validados pelo Auditor e anunciados pelos vendedores. Escolha um projeto, informe a quantidade e envie o pedido."
-        acoes={<ButtonLink to="/minhas-compras" variant="secondary"><Icone nome="setas" className="h-4 w-4" />Minhas compras</ButtonLink>} />
+      <PageHeader titulo="Marketplace" subtitulo="Créditos de carbono validados pelo Auditor e anunciados pelos vendedores. Escolha um projeto, informe a quantidade e envie o pedido; a compra é concluída quando o Auditor aprova."
+        acoes={tem('COMPRADOR', 'VENDEDOR') && <ButtonLink to="/minhas-compras" variant="secondary"><Icone nome="setas" className="h-4 w-4" />Minhas compras</ButtonLink>} />
 
       <div className="mb-6 grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
         <input className="input" placeholder="Buscar projeto, local ou vendedor" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
@@ -78,7 +78,7 @@ export default function Comprar() {
                     <div className="col-span-2"><dt className="label">Código de rastreabilidade</dt><dd className="font-mono text-xs text-slate-600">{o.credito.codigo_rastreabilidade}</dd></div>
                   </dl>
                   <div className="mt-auto">
-                    {proprio ? <p className="text-center text-xs text-slate-500">Anúncio da sua empresa</p>
+                    {!tem('COMPRADOR', 'VENDEDOR') ? null : proprio ? <p className="text-center text-xs text-slate-500">Anúncio da sua empresa</p>
                       : disponivel <= 0 ? <p className="text-center text-xs text-slate-500">Toda a quantidade já está em pedidos pendentes</p>
                         : <ButtonLink to={`/comprar/${o.id_oferta}`} className="w-full">Comprar</ButtonLink>}
                   </div>

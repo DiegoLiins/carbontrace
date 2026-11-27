@@ -23,7 +23,7 @@ export default function FinalizarCompra() {
   if (!oferta) {
     return (
       <>
-        <PageHeader titulo="Finalizar compra" voltar={{ to: '/comprar', label: 'Voltar para a vitrine' }} />
+        <PageHeader titulo="Finalizar compra" voltar={{ to: '/mercado', label: 'Voltar ao Marketplace' }} />
         {ofertas.erro ? <Alert>{ofertas.erro}</Alert> : <Card><Vazio icone="loja">Este anúncio não está mais disponível.</Vazio></Card>}
       </>
     )
@@ -44,7 +44,7 @@ export default function FinalizarCompra() {
   return (
     <>
       <PageHeader titulo="Finalizar compra" subtitulo="Confira o resumo e confirme. O pedido vai para o Auditor; os créditos entram na sua carteira quando ele aprovar."
-        voltar={{ to: '/comprar', label: 'Voltar para a vitrine' }} />
+        voltar={{ to: '/mercado', label: 'Voltar ao Marketplace' }} />
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Crédito escolhido" className="lg:col-span-3">
           <div className="space-y-5">

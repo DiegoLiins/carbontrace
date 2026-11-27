@@ -16,9 +16,8 @@ export const MENU: { secao: string; itens: ItemMenu[] }[] = [
     itens: [
       { to: '/projetos', label: 'Projetos ambientais', icone: 'folha' },
       { to: '/creditos', label: 'Créditos e carteira', icone: 'moeda' },
-      { to: '/comprar', label: 'Comprar créditos', icone: 'loja', perfis: ['COMPRADOR', 'VENDEDOR'] },
-      { to: '/minhas-compras', label: 'Minhas compras', icone: 'documento', perfis: ['COMPRADOR', 'VENDEDOR'] },
       { to: '/mercado', label: 'Marketplace', icone: 'loja', perfis: ['ADMINISTRADOR', 'VENDEDOR', 'COMPRADOR'] },
+      { to: '/minhas-compras', label: 'Minhas compras', icone: 'documento', perfis: ['COMPRADOR', 'VENDEDOR'] },
       { to: '/transacoes', label: 'Transações', icone: 'setas' },
     ],
   },
