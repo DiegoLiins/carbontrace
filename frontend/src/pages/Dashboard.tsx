@@ -1,12 +1,13 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Alert, Badge, ButtonLink, Card, Carregando, Icone, PageHeader, Vazio, type NomeIcone } from '../components/ui'
 import { AlternarUnidade, type Unidade } from '../components/dashboard/AlternarUnidade'
 import { Indicador } from '../components/dashboard/Indicador'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
-import { relatoriosService, transacoesService } from '../services'
-import { resumoCompras } from '../utils/compras'
+import { relatoriosService } from '../services'
+import { PainelAuditor, PainelCertificadora, PainelComprador, PainelVendedor, PendenciasAdmin, Secao } from '../components/dashboard/PaineisPerfil'
 import type { Perfil } from '../types'
 import { MODO_DEMONSTRACAO } from '../utils/ambiente'
 import { inteiro, moeda, numero, PERFIS, status as rotulo, tipoProjeto, toneladas } from '../utils/format'
@@ -25,34 +26,7 @@ const ATALHOS: Record<Perfil, { to: string; label: string; icone: NomeIcone }[]>
   CERTIFICADORA: [{ to: '/certificacao', label: 'Projetos e monitoramentos', icone: 'check' }],
 }
 
-function Secao({ titulo, descricao }: { titulo: string; descricao: string }) {
-  return (
-    <div className="mb-3 mt-8">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">{titulo}</h2>
-      <p className="text-xs text-slate-500">{descricao}</p>
-    </div>
-  )
-}
-
-function ResumoComprador() {
-  const { dados, erro } = useApi('dashboard-compras', () => transacoesService.listar(undefined, 'compras'))
-  if (erro) return <Alert>{erro}</Alert>
-  if (!dados) return <Carregando />
-  const r = resumoCompras(dados)
-  return (
-    <>
-      <Secao titulo="Minhas compras" descricao="Totais da sua empresa: só entram compras concluídas (aprovadas pelo Auditor)." />
-      <div className="mb-2 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Indicador titulo="Compras concluídas" valor={inteiro(r.concluidas)} unidade="compras" icone="check" />
-        <Indicador titulo="CO₂ compensado" valor={numero(r.tco2e)} unidade="tCO₂e" tom="azul" icone="folha" ajuda="Soma das toneladas das compras concluídas." />
-        <Indicador titulo="Valor investido" valor={moeda(r.valor)} unidade="" tom="violeta" icone="moeda" />
-        <Indicador titulo="Em auditoria" valor={inteiro(r.pendentes)} unidade="pedidos" tom="ambar" icone="relogio" ajuda="Pedidos aguardando a aprovação do Auditor." />
-      </div>
-    </>
-  )
-}
-
-export default function Dashboard() {
+function PainelGeral() {
   const { usuario } = useAuth()
   const { dados: d, erro } = useApi('dashboard', relatoriosService.dashboard)
   const [unidadeStatus, setUnidadeStatus] = useState<Unidade>('creditos')
@@ -78,14 +52,6 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader titulo={`Olá, ${usuario.nome.replace('[FICTÍCIO] ', '')}`} subtitulo="Indicadores consolidados da plataforma: projetos, créditos de carbono, transações e toneladas de CO₂ equivalente."
-        etiqueta={<><Badge valor={usuario.perfil}>{PERFIS[usuario.perfil]}</Badge>{MODO_DEMONSTRACAO && <Badge valor="FICTICIO">Dados demonstrativos</Badge>}</>}
-        acoes={ATALHOS[usuario.perfil].map((a) => (
-          <ButtonLink key={a.to} to={a.to} variant="secondary"><Icone nome={a.icone} className="h-4 w-4" />{a.label}</ButtonLink>
-        ))} />
-
-      {usuario.perfil === 'COMPRADOR' && <div className="mb-6"><ResumoComprador /></div>}
-
       <Alert tipo="info">
         <strong>Créditos ≠ toneladas.</strong> Cada <strong>crédito</strong> é um lote emitido para um projeto (na aprovação do projeto ou de um monitoramento), com sua própria quantidade de <strong>tCO₂e</strong>, que pode ser vendida em partes. Por isso, os indicadores mostram separadamente a <em>quantidade de lotes</em> e a <em>soma de toneladas</em>.
       </Alert>
@@ -230,6 +196,34 @@ export default function Dashboard() {
         Premissas de cálculo: <code>docs/criterios-co2.md</code>. Totais calculados no MySQL pela API (GET /api/dashboard) e conferidos com SQL direto em <code>docs/CONFERENCIA_RELATORIOS.md</code>.
         {MODO_DEMONSTRACAO && ' Valores calculados sobre dados fictícios de demonstração.'}
       </p>
+    </>
+  )
+}
+
+const SUBTITULOS: Record<Perfil, string> = {
+  ADMINISTRADOR: 'Indicadores consolidados da plataforma: projetos, créditos de carbono, transações e toneladas de CO₂ equivalente.',
+  VENDEDOR: 'Projetos, créditos e vendas da sua empresa.',
+  COMPRADOR: 'Suas compras de créditos de carbono e o que está à venda no Marketplace.',
+  AUDITOR: 'Validações de crédito e compras aguardando a sua decisão, e a integridade da cadeia de HASH.',
+  CERTIFICADORA: 'Projetos enviados para certificação.',
+}
+
+export default function Dashboard() {
+  const { usuario } = useAuth()
+  if (!usuario) return <Carregando />
+  return (
+    <>
+      <PageHeader titulo={`Olá, ${usuario.nome.replace('[FICTÍCIO] ', '')}`} subtitulo={SUBTITULOS[usuario.perfil]}
+        etiqueta={<><Badge valor={usuario.perfil}>{PERFIS[usuario.perfil]}</Badge>{MODO_DEMONSTRACAO && <Badge valor="FICTICIO">Dados demonstrativos</Badge>}</>}
+        acoes={ATALHOS[usuario.perfil].map((a) => (
+          <ButtonLink key={a.to} to={a.to} variant="secondary"><Icone nome={a.icone} className="h-4 w-4" />{a.label}</ButtonLink>
+        ))} />
+      {usuario.perfil === 'ADMINISTRADOR' && <><PendenciasAdmin /><PainelGeral /></>}
+      {usuario.perfil === 'COMPRADOR' && <PainelComprador />}
+      {usuario.perfil === 'VENDEDOR' && <PainelVendedor />}
+      {usuario.perfil === 'AUDITOR' && <PainelAuditor />}
+      {usuario.perfil === 'CERTIFICADORA' && <PainelCertificadora />}
+      <p className="mt-6 text-xs text-slate-400">Gráficos e relatórios completos da plataforma ficam em <Link to="/relatorios" className="underline">Relatórios ambientais</Link>.</p>
     </>
   )
 }
