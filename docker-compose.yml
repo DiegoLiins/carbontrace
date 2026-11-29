@@ -1,0 +1,67 @@
+# Ambiente local de desenvolvimento: MySQL (schema OFICIAL + ajustes autorizados) + API FastAPI + Frontend (Nginx).
+# Variáveis lidas do arquivo .env na raiz (veja .env.example).
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DATABASE_NAME:-carbontrace}
+      # Usuário da aplicação criado por database/local/03_usuario_aplicacao.sh com privilégios mínimos
+      # (MYSQL_USER não é usado porque receberia ALL PRIVILEGES no banco).
+      APP_DB_USER: ${DATABASE_USER:-carbontrace}
+      APP_DB_PASSWORD: ${DATABASE_PASSWORD:-carbontrace}
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Schema oficial (versão consolidada do script do responsável pelo banco) + ajustes autorizados.
+      - ./database/oficial/01_schema_consolidado.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/oficial/02_ajustes_aplicacao.sql:/docker-entrypoint-initdb.d/02-ajustes.sql:ro
+      - ./database/local/03_usuario_aplicacao.sh:/docker-entrypoint-initdb.d/03-usuario-aplicacao.sh:ro
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-}
+      DATABASE_HOST: mysql
+      DATABASE_PORT: 3306
+      DATABASE_NAME: ${DATABASE_NAME:-carbontrace}
+      DATABASE_USER: ${DATABASE_USER:-carbontrace}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-carbontrace}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@carbontrace.com}
+      ADMIN_SENHA: ${ADMIN_SENHA:-}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
+      DB_POOL_RECYCLE: ${DB_POOL_RECYCLE:-1800}
+      DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-10}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  mysql_data:
