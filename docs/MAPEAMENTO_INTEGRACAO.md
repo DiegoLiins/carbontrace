@@ -11,7 +11,7 @@ Materiais entregues pelo responsável pelo banco, guardados sem edição em [`da
 | `carbontrace.sql` | Script MySQL das 19 tabelas |
 | `der-workbench.png` | DER do MySQL Workbench (modelo lógico) |
 | `der-conceitual.png` | DER conceitual em notação pé-de-galinha |
-| `CarbonTrace_Especificacao_Tecnica_para_Devin.docx` | Especificação técnica: regras de domínio, constraints, fluxos e decisões em aberto |
+| `CarbonTrace_Especificacao_Tecnica.docx` | Especificação técnica: regras de domínio, constraints, fluxos e decisões em aberto |
 
 O `CONTRATO_BANCO_DE_DADOS.md` não foi entregue. A especificação técnica cobre a maior parte do conteúdo dele, mas não define triggers, views, procedures, padrão de HASH, privilégios nem ambiente OCI (ver seção 11).
 
