@@ -1,100 +1,144 @@
 # CarbonTrace
 
-> Documentação técnica completa: [docs/DOCUMENTACAO_TECNICA.md](docs/DOCUMENTACAO_TECNICA.md).
+**Rastreabilidade e Auditoria de Créditos de Carbono**
 
-> Antes de contribuir, leia o [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) (requisitos, arquitetura e regras permanentes do projeto).
+Projeto da A3 de Banco de Dados. A ideia é ter um sistema onde dá para acompanhar um crédito de carbono do começo ao fim: o projeto ambiental é cadastrado, passa pela certificadora, gera créditos, o auditor valida, e depois esses créditos podem ser vendidos para outra empresa. Cada compra fica registrada em um histórico com HASH encadeado e o banco não deixa apagar nem alterar as transações já fechadas.
 
-Plataforma acadêmica de rastreabilidade e comercialização de créditos de carbono: cadastro de usuários e perfis, projetos ambientais, geração e validação de créditos, compra e venda, auditoria de integridade por HASH, relatórios de CO₂ evitado e dashboard.
+**Grupo:** Diego Santana Lins e Gustavo Amorim Cerqueira
+
+## Links
+
+| O quê | Link |
+|---|---|
+| Site | https://carbontrace-m04h.onrender.com |
+| API (health check) | https://carbontrace-api-flqf.onrender.com/api/health |
+| Repositório | https://github.com/DiegoLiins/carbontrace |
+
+O site e a API estão no plano gratuito do Render. Se ficarem um tempo sem acesso, o primeiro carregamento pode demorar cerca de 1 minuto.
+
+## O que o sistema faz
+
+- Cadastro de usuários, empresas e certificadoras, com 5 perfis de acesso.
+- Cadastro de projetos ambientais e monitoramentos (com registros de emissão e evidências).
+- Certificação dos projetos e geração de créditos em tCO₂e.
+- Validação dos créditos pelo Auditor.
+- **Marketplace:** o vendedor anuncia parte do saldo com preço por tCO₂e e o comprador faz o pedido.
+- Aprovação das compras pelo Auditor. O saldo só muda de carteira quando a compra é aprovada.
+- Histórico com HASH SHA-256 encadeado (ledger) e tela para verificar a integridade.
+- Relatórios de CO₂ com filtros e exportação em CSV.
+- Painel (dashboard) diferente para cada perfil.
+
+Não tem pagamento de verdade (cartão, Pix etc.). A compra é só o registro da negociação.
+
+## Perfis
+
+| Perfil | O que pode fazer |
+|---|---|
+| Administrador | Aprova empresas, gerencia usuários e vê tudo |
+| Vendedor | Cadastra projetos e monitoramentos, anuncia créditos no Marketplace |
+| Comprador | Compra créditos e acompanha as compras e os comprovantes |
+| Certificadora | Aprova ou rejeita projetos e monitoramentos |
+| Auditor | Valida créditos, aprova ou reprova compras e verifica o HASH |
+
+## Tecnologias
+
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS e Recharts
+- **Backend:** Python, FastAPI, SQLAlchemy, PyMySQL, Pydantic, JWT e bcrypt
+- **Banco:** MySQL 8
+- **Hospedagem:** Render (site e API) e Aiven (MySQL, com conexão TLS)
 
 ```
-React (Vite + TS + Tailwind + Recharts)  →  FastAPI (SQLAlchemy + PyMySQL)  →  MySQL 8  →  Oracle Cloud (OCI)
+Navegador → Frontend (React, Render) → API (FastAPI, Render) → MySQL (Aiven)
 ```
 
-O frontend **nunca** acessa o MySQL: toda operação passa pela API (`/api`).
+O frontend nunca acessa o banco direto. Tudo passa pela API.
 
-## Estrutura
+## Banco de dados
 
-| Pasta | Conteúdo |
+O modelo tem **20 tabelas**, separadas em quatro partes:
+
+| Parte | Tabelas |
 |---|---|
-| `frontend/` | SPA React + TypeScript (`src/assets`, `components`, `pages`, `layouts`, `hooks`, `services`, `types`, `utils`), Nginx para produção |
-| `backend/` | API FastAPI (`app/config`, `core`, `routes`, `schemas`, `services`, `repositories`, `models`, `main.py`), testes em `tests/`, `requirements.txt` |
-| `database/` | Artefatos do banco: script oficial intacto, versão consolidada e ajustes autorizados em `oficial/` (ver [`database/README.md`](database/README.md)) |
-| `docs/` | Documentação técnica (arquitetura, API, preparação da integração com o banco, contrato de integração, critérios de CO₂, segurança, deploy OCI) |
-| `tests/` | Testes entre serviços (`smoke.sh` do ambiente Docker) |
-| `docker-compose.yml` | Ambiente local (MySQL provisório + API + Web) |
-| `docker-compose.oci.yml` | API/Web na OCI com banco externo (não implantado) |
+| Pessoas e organizações | `perfil`, `usuario`, `empresa`, `certificadora`, `endereco`, `telefone` |
+| Projetos e monitoramento | `projeto`, `metodologia`, `projeto_metodologia`, `monitoramento`, `registro_emissao`, `evidencia` |
+| Créditos e mercado | `credito`, `carteira_credito`, `oferta`, `transacao`, `item_transacao` |
+| Auditoria | `auditoria_transacao`, `historico_ledger`, `log_auditoria` |
 
-## Pré-requisitos
+Os scripts ficam em [`database/oficial/`](database/oficial/):
 
-| Ferramenta | Versão usada na validação |
+| Arquivo | Para que serve |
 |---|---|
-| Git | qualquer versão recente |
-| Python | 3.10+ (CI e imagem Docker usam 3.12) |
-| Node.js / npm | Node 20+ / npm 10+ |
-| Docker / Docker Compose | Docker 29 / Compose v2+ |
-| MySQL | 8.0 (via Docker no ambiente local) |
+| `carbontrace.sql` | Script original do banco (19 tabelas), mantido sem alteração |
+| `01_schema_consolidado.sql` | Mesmo modelo do original, organizado para rodar de uma vez |
+| `02_ajustes_aplicacao.sql` | O que acrescentamos depois: tabela `oferta`, perfil `CERTIFICADORA`, `usuario.id_certificadora`, `transacao.id_oferta`, `item_transacao.preco_unitario` e 10 triggers |
 
-## Dependências
+As 10 triggers impedem `DELETE` e `UPDATE` em `transacao`, `item_transacao`, `auditoria_transacao`, `historico_ledger` e `log_auditoria`. A única exceção é a `transacao`, que pode mudar de status enquanto está `PENDENTE`.
 
-- **Backend** (`backend/requirements.txt`): FastAPI, Uvicorn, Pydantic, pydantic-settings, python-dotenv, SQLAlchemy, PyMySQL, cryptography, bcrypt, PyJWT, email-validator, python-multipart, httpx. Para testes: `backend/requirements-dev.txt` (pytest).
-- **Frontend** (`frontend/package.json`): React, React Router, Recharts; Vite, TypeScript, Tailwind CSS, PostCSS, ESLint.
+O HASH de cada registro do ledger é `SHA-256(hash_anterior + dados do registro em JSON)`. Se alguém mexer em um registro antigo direto no banco, a verificação acusa onde a cadeia quebrou.
 
-## Configuração do ambiente
+## Dados de demonstração
+
+Os dados carregados no site são **fictícios**, feitos só para a apresentação. Os nomes das empresas desenvolvedoras foram tirados da base pública [Voluntary Registry Offsets Database](https://gspp.berkeley.edu/berkeley-carbon-trading-project/offsets-database), do Berkeley Carbon Trading Project, mas os CNPJs, valores e projetos são de exemplo.
+
+Contas para testar (senha `Demo@1234`):
+
+| Perfil | E-mail |
+|---|---|
+| Vendedor | `vendedor@demo.com` |
+| Vendedor 2 | `vendedor2@demo.com` |
+| Comprador | `comprador@demo.com` |
+| Auditor | `auditor@demo.com` |
+| Certificadora | `certificadora@demo.com` |
+
+A conta de Administrador do site publicado está no relatório do trabalho.
+
+## Como rodar no computador
+
+Precisa de Git, Docker, Python 3.10+ e Node 20+.
 
 ```bash
-git clone https://github.com/DiegoLiins/carbontrace.git && cd carbontrace
-cp .env.example .env      # preencha os valores (o .env é ignorado pelo Git)
+git clone https://github.com/DiegoLiins/carbontrace.git
+cd carbontrace
+cp .env.example .env
 ```
 
-| Variável | Uso |
-|---|---|
-| `APP_ENV` | `development` ou `production`. Fora de `development`, a API exige `SECRET_KEY` (≥ 32 caracteres), `DATABASE_PASSWORD` e `ADMIN_SENHA` próprias |
-| `SECRET_KEY` | Assinatura dos tokens JWT. Em `development`, se vazia, é gerada uma chave temporária a cada start. Gere com `openssl rand -hex 32` |
-| `DATABASE_HOST` / `DATABASE_PORT` / `DATABASE_NAME` / `DATABASE_USER` / `DATABASE_PASSWORD` | Conexão MySQL. O usuário `root` é recusado pela API; use o usuário de privilégios mínimos de [`docs/CONEXAO_BANCO.md`](docs/CONEXAO_BANCO.md) |
-| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_TIMEOUT` / `DB_POOL_RECYCLE` / `DB_CONNECT_TIMEOUT` | Pool de conexões (padrões 5 / 10 / 30 s / 1800 s / 10 s) |
-| `LOG_LEVEL` | Nível dos logs da API (`INFO`) |
-| `CORS_ORIGINS`, `JWT_EXPIRATION_MINUTES`, `ADMIN_EMAIL`, `ADMIN_SENHA`, `MYSQL_ROOT_PASSWORD` | Opcionais (ver comentários no `.env.example`) |
-| `VITE_API_URL`, `VITE_MODO_DEMONSTRACAO` | Frontend (build): URL da API (padrão `/api`) e avisos de ambiente de demonstração (padrão desligado; `true` ativa). Com a API em outra origem, inclua essa origem no `connect-src` da CSP em `frontend/nginx.conf` |
-
-O backend lê as variáveis do ambiente ou do arquivo `.env` (na raiz ou em `backend/`).
-
-## Executando com Docker
+### Com Docker (mais fácil)
 
 ```bash
 docker compose up -d --build
-./tests/smoke.sh                                  # confere API, banco, frontend e proxy
-docker compose exec backend python -m app.seed    # (opcional) dados FICTÍCIOS de demonstração
+docker compose exec backend python -m app.seed   # dados de demonstração (opcional)
 ```
 
-> **Volume antigo:** o MySQL só executa os scripts de `database/oficial/` quando o volume `mysql_data` está vazio. Quem já rodou o protótipo com o schema provisório precisa recriar o banco local (apaga os dados locais): `docker compose down -v && docker compose up -d --build`.
+- Site: http://localhost:8080
+- API: http://localhost:8000/api/docs
+- Administrador local: `admin@carbontrace.com` / `Admin@12345`
 
-- Aplicação: http://localhost:8080
-- API / Swagger: http://localhost:8000/api/docs · Health: http://localhost:8000/health
-- Administrador inicial em `development`: `admin@carbontrace.com` / `Admin@12345` (defina `ADMIN_SENHA` no `.env`)
-- Usuários do seed (**dados fictícios**, nomes com `[FICTÍCIO]`): `vendedor@demo.com`, `vendedor2@demo.com`, `comprador@demo.com`, `auditor@demo.com`, `certificadora@demo.com`, com senha `Demo@1234`
+O MySQL do Docker já roda os scripts `01` e `02` na primeira vez. Se o banco local for de uma versão antiga, use `docker compose down -v` antes (isso apaga os dados locais).
 
-## Executando em modo desenvolvimento
+### Sem Docker (modo desenvolvimento)
 
 ```bash
-docker compose up -d mysql                        # MySQL local com o schema oficial (01 + 02)
+docker compose up -d mysql
 
-# Backend
+# API
 cd backend
 python3 -m venv .venv
-source .venv/bin/activate                         # Windows: .venv\Scripts\activate
+source .venv/bin/activate        # no Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-uvicorn app.main:app --reload                     # http://localhost:8000/health
+uvicorn app.main:app --reload    # http://localhost:8000
 
-# Frontend (outro terminal)
+# Site (em outro terminal)
 cd frontend
 npm install
-npm run dev                                       # http://localhost:5173 (proxy /api → :8000)
+npm run dev                      # http://localhost:5173
 ```
 
-## Testes e verificações
+As variáveis de ambiente estão explicadas no [`.env.example`](.env.example). O arquivo `.env` não vai para o GitHub.
+
+## Testes
 
 ```bash
-# Backend: integração e segurança contra MySQL real (cria o banco carbontrace_test a partir de database/oficial/01 e 02)
+# Backend (usa um MySQL de teste, criado e apagado pelos próprios testes)
 cd backend
 TEST_ADMIN_DATABASE_URL=mysql+pymysql://root:root@localhost:3306/mysql .venv/bin/pytest -q
 
@@ -104,28 +148,32 @@ npm run lint
 npm run build
 ```
 
-O usuário administrativo do MySQL é usado **apenas** para criar/destruir o banco de testes; a API, inclusive nos testes, conecta com um usuário restrito. O GitHub Actions (`.github/workflows/ci.yml`) executa os testes do backend e o lint/build do frontend a cada PR.
+O GitHub Actions roda esses testes a cada push na `main`. Os resultados estão em [`docs/RELATORIO_TESTES.md`](docs/RELATORIO_TESTES.md).
 
-## Situação dos requisitos
+## Estrutura das pastas
 
-Situação no **ambiente local** com o schema oficial (`database/oficial/01` + `02`) e dados `[FICTÍCIO]`. O banco oficial real e a OCI ainda não foram conectados. Evidência = teste automatizado (`backend/tests/`).
+| Pasta | Conteúdo |
+|---|---|
+| `frontend/` | Site em React |
+| `backend/` | API em FastAPI e testes (`backend/tests/`) |
+| `database/` | Scripts SQL e imagens do DER |
+| `docs/` | Documentação técnica, testes, segurança e monitoramento |
+| `tests/` | Teste rápido do ambiente Docker (`smoke.sh`) |
 
-| Requisito | Situação | Implementação | Evidência |
-|---|---|---|---|
-| RF01 Usuários e perfis | Implementado | 5 perfis oficiais; autocadastro Vendedor/Comprador com empresa `PENDENTE`; `/api/usuarios` (Administrador); JWT + RBAC; logout no servidor ([matriz](docs/AUTENTICACAO_PERMISSOES.md)) | `test_auth_seguranca.py`, `test_perfis.py` |
-| RF02 Projetos | Implementado | `/api/projetos` por empresa, metodologias, envio à certificadora, suspensão, visibilidade por perfil, troca de responsável e histórico | `test_fluxo.py`, `test_projetos.py` |
-| RF03 Emissão de créditos | Implementado | Crédito emitido na certificação do projeto ou na aprovação de monitoramento, com saldo bloqueado até a validação do Auditor | `test_fluxo.py`, `test_validacao.py`, `test_creditos.py` |
-| RF04 Compra, venda e transferência | Implementado | `/api/ofertas` (preço por tCO₂e), `/api/transacoes/compras`, `/transferencias`; telas Comprar créditos, Minhas compras e comprovante com HASH | `test_fluxo.py`, `test_marketplace.py` |
-| RF05 Validação/auditoria | Implementado | Certificadora decide projetos/monitoramentos; Auditor valida créditos (com justificativa, histórico imutável) e aprova/reprova transações pendentes | `test_fluxo.py`, `test_validacao.py` |
-| RF06 Venda única | Implementado | Saldo movido só na conclusão, com `SELECT … FOR UPDATE` em transação, carteiras, créditos e oferta | `test_concorrencia.py`, `test_marketplace.py` |
-| RF07 Auditoria de HASH | Implementado | SHA-256 encadeado em `historico_ledger`; `/api/ledger/verificar` (relatório com códigos e registros envolvidos), `/api/ledger/auditorias` e `python -m app.auditoria_hash` | `test_imutabilidade_hash.py`, `test_auditoria_hash.py` |
-| RF08 Relatórios de CO₂ | Implementado; premissas em [docs/criterios-co2.md](docs/criterios-co2.md), conferência em [docs/CONFERENCIA_RELATORIOS.md](docs/CONFERENCIA_RELATORIOS.md) | `GET /api/relatorios/ambiental`, `/co2` e `/co2.csv`, com filtros | `test_relatorios.py`, `test_fluxo.py` |
-| RF09 Dashboard | Implementado | `GET /api/dashboard` + tela com Recharts | `test_relatorios.py`, `test_fluxo.py` |
-| RNF Operação e monitoramento | Implementado | logs JSON, `/api/health/pronto`, `/api/monitoramento`, `python -m app.verificar_restauracao` ([docs/OPERACAO_MONITORAMENTO.md](docs/OPERACAO_MONITORAMENTO.md)) | `test_operacao.py`, `test_conexao.py` |
-| RNF01 Imutabilidade | Implementado | 10 triggers em `02_ajustes_aplicacao.sql`; `SQLSTATE 45000` vira HTTP 409 | `test_imutabilidade_hash.py` |
-| RNF02 Segurança | Implementado | bcrypt, JWT, RBAC, rate limit, CORS, cabeçalhos, Pydantic, usuário MySQL restrito | `test_auth_seguranca.py` |
-| RNF03 OCI | Preparado, **não implantado** | `docker-compose.oci.yml`, [docs/deploy-oci.md](docs/deploy-oci.md) | — |
-| RNF04 Backup e recuperação | Pendente (responsável pelo banco); API reconecta sozinha | `pool_pre_ping`/`pool_recycle`, 503 `BANCO_INDISPONIVEL` | — |
-| RNF05 Monitoramento | Parcial | Logs por requisição (`X-Request-ID`), `GET /api/health` e `GET /api/health/banco` (pool, schema, privilégios); monitoramento de consultas é do responsável pelo banco | `test_conexao.py` |
+## O que ficou de fora
 
-Veja a pasta [`docs/`](docs/) para os detalhes.
+- Pagamento real das compras.
+- Validação geoespacial das áreas dos projetos.
+- Registro do consentimento das comunidades (CLPI).
+- Teste de restauração de backup. O Aiven faz backup automático, mas não chegamos a restaurar um.
+- No começo o plano era usar a Oracle Cloud (o `docker-compose.oci.yml` e o `docs/deploy-oci.md` são dessa fase), mas a hospedagem final ficou no Render com o banco no Aiven.
+
+## Documentação
+
+- [Documentação técnica](docs/DOCUMENTACAO_TECNICA.md)
+- [Arquitetura](docs/arquitetura.md)
+- [API](docs/api.md)
+- [Autenticação e permissões](docs/AUTENTICACAO_PERMISSOES.md)
+- [Critérios de cálculo de CO₂](docs/criterios-co2.md)
+- [Operação e monitoramento](docs/OPERACAO_MONITORAMENTO.md)
+- [Banco de dados](database/README.md)
