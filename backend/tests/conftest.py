@@ -24,6 +24,7 @@ os.environ.update({
 })
 os.environ["SECRET_KEY"] = "segredo-de-testes-com-no-minimo-32-caracteres"
 os.environ.setdefault("LOGIN_MAX_TENTATIVAS", "5")
+os.environ.setdefault("LOGIN_VISITANTE", "true")
 
 OFICIAL = Path(__file__).resolve().parents[2] / "database" / "oficial"
 SCRIPTS = [OFICIAL / "01_schema_consolidado.sql", OFICIAL / "02_ajustes_aplicacao.sql"]
@@ -91,6 +92,9 @@ def limpar_banco():
     from app.routes.auth import limpar_tentativas
 
     limpar_tentativas()
+    from app.services.visitantes import limpar_limites
+
+    limpar_limites()
     yield
 
 
