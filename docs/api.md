@@ -32,7 +32,7 @@ Contrato alinhado ao schema oficial (`database/oficial/01_schema_consolidado.sql
 | GET | `/carteira` | Vendedor/Comprador | Saldo da empresa por crédito |
 | GET | `/ofertas?id_credito` · `/ofertas/minhas` | autenticado | Marketplace: anúncios ativos só de créditos `VALIDADO`, com `quantidade_em_pedidos` (compras pendentes) e `quantidade_livre` (restante − pedidos) |
 | POST | `/ofertas` · `/ofertas/{id}/cancelar` | Vendedor (cancelar: Vendedor dono ou Administrador) | Anunciar (preço por tCO₂e, limitado ao saldo fora de outros anúncios) / retirar. Comprador não anuncia (403) |
-| POST | `/transacoes/compras` | Comprador/Vendedor de empresa ativa | Pedido `PENDENTE`. Recusa: `preco_esperado` divergente (409 `PRECO_ALTERADO`), quantidade acima de `quantidade_livre` (400 `SALDO_INSUFICIENTE`), segundo pedido pendente da mesma empresa no mesmo anúncio (409 `PEDIDO_DUPLICADO`). O anúncio fica travado (`FOR UPDATE`) enquanto o pedido é conferido e gravado |
+| POST | `/transacoes/compras` | Comprador/Vendedor de empresa ativa | Pedido `PENDENTE`. Recusa: `preco_esperado` divergente (409 `PRECO_ALTERADO`), quantidade acima de `quantidade_livre` (400 `SALDO_INSUFICIENTE`). A mesma empresa pode ter vários pedidos pendentes no mesmo anúncio, limitados à quantidade livre. O anúncio fica travado (`FOR UPDATE`) enquanto o pedido é conferido e gravado |
 | POST | `/transacoes/transferencias` | Vendedor/Comprador | Transferência `PENDENTE` |
 | POST | `/transacoes/{id}/cancelar` | solicitante | Cancelar enquanto pendente |
 | POST | `/transacoes/{id}/auditoria` | Auditor | Aprovar (conclui, move saldo, grava ledger) ou reprovar (cancela) |

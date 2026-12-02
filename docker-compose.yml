@@ -49,6 +49,7 @@ services:
       DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-10}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-}
+      LOGIN_VISITANTE: ${LOGIN_VISITANTE:-false}
     depends_on:
       mysql:
         condition: service_healthy

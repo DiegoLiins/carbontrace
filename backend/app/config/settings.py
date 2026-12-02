@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     login_max_tentativas: int = 5
     login_janela_segundos: int = 300
 
+    # Acesso de visitante (simpósio): cada clique em "Entrar como <perfil>" cria uma conta própria, sem senha.
+    login_visitante: bool = False
+    visitante_max_por_ip: int = 40
+    visitante_janela_segundos: int = 600
+    visitante_cnpj_certificadora: str = "45123987000110"
+
     @model_validator(mode="after")
     def _validar_ambiente(self):
         if self.database_user.lower() == "root":
