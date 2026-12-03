@@ -48,14 +48,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUsuario(r.usuario)
   }, [])
 
-  const entrarVisitante = useCallback(async (perfil: Perfil) => {
-    const r = await authService.entrarVisitante(perfil)
+  const entrarAvaliador = useCallback(async (email: string, senha: string) => {
+    const r = await authService.entrarAvaliador(email, senha)
     tokenStore.set(r.access_token)
     setUsuario(r.usuario)
   }, [])
 
   const tem = useCallback((...perfis: Perfil[]) => !!usuario && perfis.includes(usuario.perfil), [usuario])
 
-  const valor = useMemo(() => ({ usuario, carregando, login, entrarVisitante, logout, tem }), [usuario, carregando, login, entrarVisitante, logout, tem])
+  const valor = useMemo(() => ({ usuario, carregando, login, entrarAvaliador, logout, tem }), [usuario, carregando, login, entrarAvaliador, logout, tem])
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>
 }

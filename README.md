@@ -179,12 +179,11 @@ O GitHub Actions roda esses testes a cada push na main. Os resultados estão em 
 - [Operação e monitoramento](docs/OPERACAO_MONITORAMENTO.md)
 - [Banco de dados](database/README.md)
 
-## Acesso de visitante (simpósio)
+## Acesso de avaliador (simpósio)
 
-Com `LOGIN_VISITANTE=true` na API, a tela de login mostra cinco cartões ("Entrar como Comprador", "Vendedor",
-"Certificadora", "Auditor", "Administrador"). Cada clique chama `POST /api/auth/visitante`, que cria uma conta
-própria do perfil escolhido (e-mail `@visitante.carbontrace.app`, sem senha conhecida) e devolve um JWT normal; as
-permissões são as do perfil. Vendedor e Comprador recebem uma empresa nova e ativa, com CNPJ fictício. Visitantes
-Administradores não alteram contas, empresas, certificadoras nem metodologias da demonstração (`VISITANTE_PROTEGIDO`).
-Limite: `VISITANTE_MAX_POR_IP` contas por `VISITANTE_JANELA_SEGUNDOS` (padrão 40 a cada 600 s). O login com senha e o
-autocadastro continuam disponíveis. Desligue o modo depois do evento (`LOGIN_VISITANTE=false`).
+Com `LOGIN_AVALIADOR=true` na API, a tela de login ganha o botão "Entrar como avaliador": o avaliador digita qualquer
+e-mail e senha (mínimo de 4 caracteres). No primeiro acesso, `POST /api/auth/avaliador` cria um usuário Comprador na
+empresa compradora fictícia compartilhada (`AVALIADOR_CNPJ_EMPRESA`, criada ativa se não existir) e devolve um JWT
+normal; nos acessos seguintes, o mesmo e-mail e senha fazem o login normal. Os demais perfis continuam só com as contas
+cadastradas. Limite: `AVALIADOR_MAX_POR_IP` contas novas por `AVALIADOR_JANELA_SEGUNDOS` (padrão 60 a cada 600 s).
+Desligue depois do evento (`LOGIN_AVALIADOR=false`).
