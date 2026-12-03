@@ -1,13 +1,14 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Alert, Button, Card, Carregando, Dados, Hash, Icone, PageHeader, StatusBadge } from '../components/ui'
+import { Alert, Button, ButtonLink, Card, Carregando, Dados, Hash, Icone, PageHeader, StatusBadge } from '../components/ui'
 import { EtapasCompra } from '../components/compras'
 import { useAcao } from '../hooks/useAcao'
 import { useApi } from '../hooks/useApi'
+import { useIntervalo } from '../hooks/useIntervalo'
 import { auditoriaService, transacoesService } from '../services'
 import type { VerificacaoTransacao } from '../types'
 import { totalCompra } from '../utils/compras'
 import { dataHora, moeda, tipoProjeto, toneladas } from '../utils/format'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /** Detalhe da compra e comprovante imprimível (com o HASH do ledger e a conferência de integridade). */
 export default function Comprovante() {
@@ -18,6 +19,15 @@ export default function Comprovante() {
   const registro = useApi(concluida ? `hash-${id}` : null, () => auditoriaService.verificarTransacao(Number(id)))
   const acao = useAcao()
   const [conferido, setConferido] = useState<VerificacaoTransacao | null>(null)
+  const pendente = t.dados?.status === 'PENDENTE'
+  useIntervalo(t.atualizar, pendente ? 4000 : null)
+  const anterior = useRef<string | undefined>(undefined)
+  const [decidido, setDecidido] = useState<'CONCLUIDA' | 'CANCELADA' | null>(null)
+  useEffect(() => {
+    const atual = t.dados?.status
+    if (anterior.current === 'PENDENTE' && (atual === 'CONCLUIDA' || atual === 'CANCELADA')) setDecidido(atual)
+    anterior.current = atual
+  }, [t.dados?.status])
 
   if (t.erro) return <Alert>{t.erro}</Alert>
   if (!t.dados) return <Carregando />
@@ -34,7 +44,22 @@ export default function Comprovante() {
     <>
       <div className="print:hidden">
         <PageHeader titulo={concluida ? 'Comprovante de compra' : `Pedido #${c.id_transacao}`} voltar={{ to: '/minhas-compras', label: 'Minhas compras' }}
-          acoes={concluida && <Button onClick={() => window.print()}><Icone nome="download" className="h-4 w-4" />Imprimir / salvar PDF</Button>} />
+          acoes={concluida && (
+            <>
+              <ButtonLink to={`/minhas-compras/${c.id_transacao}/certificado`}><Icone nome="folha" className="h-4 w-4" />Certificado de compensação</ButtonLink>
+              <Button variant="secondary" onClick={() => window.print()}><Icone nome="download" className="h-4 w-4" />Imprimir / salvar PDF</Button>
+            </>
+          )} />
+        {decidido === 'CONCLUIDA' && (
+          <div className="mb-4"><Alert tipo="sucesso">Compra aprovada pelo Auditor! Os créditos já estão na sua carteira e a compra foi gravada no ledger com HASH. Abra o certificado de compensação para ver o QR Code.</Alert></div>
+        )}
+        {decidido === 'CANCELADA' && <div className="mb-4"><Alert>O Auditor reprovou este pedido. Veja o parecer abaixo.</Alert></div>}
+        {pendente && (
+          <p className="mb-4 flex items-center gap-2 text-sm text-slate-600">
+            <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" /></span>
+            Ao vivo: esta página se atualiza sozinha quando o Auditor decidir.
+          </p>
+        )}
         {params.get('novo') && c.status === 'PENDENTE' && (
           <div className="mb-4"><Alert tipo="sucesso">Pedido enviado! Ele está em auditoria. Os créditos entram na sua carteira quando o Auditor aprovar.</Alert></div>
         )}
