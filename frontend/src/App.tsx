@@ -9,6 +9,7 @@ import Auditoria from './pages/Auditoria'
 import Cadastros from './pages/Cadastros'
 import Certificacao from './pages/Certificacao'
 import Comprar from './pages/Comprar'
+import Certificado from './pages/Certificado'
 import Comprovante from './pages/Comprovante'
 import CreditoDetalhes from './pages/CreditoDetalhes'
 import Creditos from './pages/Creditos'
@@ -18,6 +19,7 @@ import Integridade from './pages/Integridade'
 import Login from './pages/Login'
 import FinalizarCompra from './pages/FinalizarCompra'
 import MinhasCompras from './pages/MinhasCompras'
+import PainelSimposio from './pages/PainelSimposio'
 import ProjetoDetalhes from './pages/ProjetoDetalhes'
 import ProjetoFormulario from './pages/ProjetoFormulario'
 import Projetos from './pages/Projetos'
@@ -25,6 +27,7 @@ import Registro from './pages/Registro'
 import Relatorios from './pages/Relatorios'
 import Transacoes from './pages/Transacoes'
 import Usuarios from './pages/Usuarios'
+import Verificar from './pages/Verificar'
 
 /** Controle de navegação por perfil (experiência do usuário). A autorização real é feita no backend. */
 function Protegida({ children, perfis }: { children: ReactNode; perfis?: Perfil[] }) {
@@ -42,6 +45,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/registrar" element={<Registro />} />
+          <Route path="/verificar/:hash" element={<Verificar />} />
+          <Route path="/painel" element={<Protegida perfis={['ADMINISTRADOR', 'AUDITOR']}><PainelSimposio /></Protegida>} />
           <Route element={<Protegida><AppLayout /></Protegida>}>
             <Route index element={<Dashboard />} />
             <Route path="projetos" element={<Projetos />} />
@@ -55,6 +60,7 @@ export default function App() {
             <Route path="comprar/:id" element={<Protegida perfis={['COMPRADOR', 'VENDEDOR']}><FinalizarCompra /></Protegida>} />
             <Route path="minhas-compras" element={<Protegida perfis={['COMPRADOR', 'VENDEDOR']}><MinhasCompras /></Protegida>} />
             <Route path="minhas-compras/:id" element={<Protegida perfis={['COMPRADOR', 'VENDEDOR']}><Comprovante /></Protegida>} />
+            <Route path="minhas-compras/:id/certificado" element={<Protegida perfis={['COMPRADOR', 'VENDEDOR']}><Certificado /></Protegida>} />
             <Route path="transacoes" element={<Transacoes />} />
             <Route path="auditoria" element={<Protegida perfis={['ADMINISTRADOR', 'AUDITOR']}><Auditoria /></Protegida>} />
             <Route path="integridade" element={<Protegida perfis={['ADMINISTRADOR', 'AUDITOR']}><Integridade /></Protegida>} />

@@ -5,6 +5,7 @@ import { EtapasCompra } from '../components/compras'
 import { resumoCompras } from '../utils/compras'
 import { useAcao } from '../hooks/useAcao'
 import { useApi } from '../hooks/useApi'
+import { useIntervalo } from '../hooks/useIntervalo'
 import { useAuth } from '../hooks/useAuth'
 import { transacoesService } from '../services'
 import { dataHora, inteiro, moeda, toneladas } from '../utils/format'
@@ -21,6 +22,7 @@ export default function MinhasCompras() {
   const todas = (compras.dados ?? []).filter((t) => t.tipo === 'COMPRA_VENDA')
   const r = resumoCompras(todas)
   const lista = todas.filter((t) => !aba || t.status === aba)
+  useIntervalo(compras.atualizar, r.pendentes > 0 ? 5000 : null)
   const contar = (s: Aba) => todas.filter((t) => !s || t.status === s).length
 
   return (

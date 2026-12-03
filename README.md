@@ -187,3 +187,10 @@ empresa compradora fictícia compartilhada (`AVALIADOR_CNPJ_EMPRESA`, criada ati
 normal; nos acessos seguintes, o mesmo e-mail e senha fazem o login normal. Os demais perfis continuam só com as contas
 cadastradas. Limite: `AVALIADOR_MAX_POR_IP` contas novas por `AVALIADOR_JANELA_SEGUNDOS` (padrão 60 a cada 600 s).
 Desligue depois do evento (`LOGIN_AVALIADOR=false`).
+
+### Recursos para o simpósio
+
+- **Status ao vivo:** o comprovante, Minhas compras e a fila da Auditoria se atualizam sozinhos a cada 4 a 5 segundos.
+- **Certificado de compensação** (`/minhas-compras/:id/certificado`): disponível para compras concluídas, com QR Code.
+- **Verificação pública** (`/verificar/:hash`, `GET /api/verificar/{hash}`): sem login, recalcula o HASH do ledger e mostra só dados da transação, sem dados pessoais.
+- **Painel do simpósio** (`/painel`, `GET /api/painel/simposio`): tela para telão (Administrador e Auditor) com os totais das compras dos avaliadores, as últimas compras, a fila do Auditor e um QR Code para o login.

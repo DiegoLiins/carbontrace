@@ -4,6 +4,7 @@ import { Alert, Button, Card, Carregando, Field, Modal, PageHeader, StatusBadge,
 import { TabelaTransacoes } from '../components/TabelaTransacoes'
 import { useAcao } from '../hooks/useAcao'
 import { useApi } from '../hooks/useApi'
+import { useIntervalo } from '../hooks/useIntervalo'
 import { useAuth } from '../hooks/useAuth'
 import { projetosService, transacoesService, validacaoService } from '../services'
 import type { Credito, Transacao } from '../types'
@@ -20,6 +21,7 @@ export default function Auditoria() {
   const creditos = useApi('validacoes-pendentes', validacaoService.pendentes)
   const projetos = useApi('projetos-aguardando', () => projetosService.listar({ status: 'AGUARDANDO_CERTIFICACAO' }))
   const historico = useApi('validacoes', () => validacaoService.historico())
+  useIntervalo(() => { pendentes.atualizar(); creditos.atualizar() }, 5000)
   const acao = useAcao()
   const [alvo, setAlvo] = useState<Alvo | null>(null)
   const [texto, setTexto] = useState('')

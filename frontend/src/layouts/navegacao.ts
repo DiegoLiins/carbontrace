@@ -10,7 +10,13 @@ export interface ItemMenu {
 }
 
 export const MENU: { secao: string; itens: ItemMenu[] }[] = [
-  { secao: 'Visão geral', itens: [{ to: '/', label: 'Dashboard', icone: 'painel' }] },
+  {
+    secao: 'Visão geral',
+    itens: [
+      { to: '/', label: 'Dashboard', icone: 'painel' },
+      { to: '/painel', label: 'Painel do simpósio', icone: 'globo', perfis: ['ADMINISTRADOR', 'AUDITOR'] },
+    ],
+  },
   {
     secao: 'Mercado',
     itens: [
