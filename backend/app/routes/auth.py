@@ -5,8 +5,8 @@ from app.auth.deps import ip_cliente, usuario_atual
 from app.core.database import get_db
 from app.config import get_settings
 from app.models import Usuario
-from app.schemas import AcessoVisitanteEntrada, LoginEntrada, TokenOut, UsuarioOut, UsuarioRegistro
-from app.services import autenticacao, usuarios, visitantes
+from app.schemas import AcessoAvaliadorEntrada, LoginEntrada, TokenOut, UsuarioOut, UsuarioRegistro
+from app.services import autenticacao, avaliadores, usuarios
 from app.services.autenticacao import limpar_tentativas
 
 __all__ = ["router", "limpar_tentativas"]
@@ -26,15 +26,15 @@ def login(dados: LoginEntrada, request: Request, db: Session = Depends(get_db)):
     return TokenOut(access_token=token, usuario=UsuarioOut.model_validate(usuario))
 
 
-@router.get("/visitante", summary="Informa se o acesso de visitante (sem senha) está ativo")
-def visitante_ativo():
-    return {"ativo": get_settings().login_visitante}
+@router.get("/avaliador", summary="Informa se o acesso de avaliador está ativo")
+def avaliador_ativo():
+    return {"ativo": get_settings().login_avaliador}
 
 
-@router.post("/visitante", response_model=TokenOut,
-             summary="Entrar como visitante: cria uma conta própria do perfil escolhido, sem senha")
-def entrar_visitante(dados: AcessoVisitanteEntrada, request: Request, db: Session = Depends(get_db)):
-    token, usuario = visitantes.entrar(db, dados.perfil, ip_cliente(request) or "anon")
+@router.post("/avaliador", response_model=TokenOut,
+             summary="Acesso de avaliador: o primeiro acesso cria um Comprador na empresa compradora fictícia")
+def entrar_avaliador(dados: AcessoAvaliadorEntrada, request: Request, db: Session = Depends(get_db)):
+    token, usuario = avaliadores.entrar(db, dados.email, dados.senha, ip_cliente(request) or "anon")
     return TokenOut(access_token=token, usuario=UsuarioOut.model_validate(usuario))
 
 

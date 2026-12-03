@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 from app.config.settings import get_settings
 from app.main import app
 from app.seed import SENHA
-from app.services.visitantes import _cnpj, _cpf
+from app.services.avaliadores import cnpj_ficticio, cpf_ficticio
 
 DADOS = Path(__file__).parent / "dados" / "projetos_berkeley_br.json"
 
@@ -121,8 +121,8 @@ def main() -> None:
             if nome_empresa not in vendedores:
                 email, senha = f"{_slug(nome_empresa)}@vendedores.demo.com", secrets.token_urlsafe(12) + "Aa1!"
                 u = ok(c.post("/api/auth/registrar", json={
-                    "nome": f"Responsável {nome_empresa}"[:150], "cpf": _cpf(), "email": email, "senha": senha,
-                    "perfil": "VENDEDOR", "empresa": {"razao_social": nome_empresa[:150], "cnpj": _cnpj()}}))
+                    "nome": f"Responsável {nome_empresa}"[:150], "cpf": cpf_ficticio(), "email": email, "senha": senha,
+                    "perfil": "VENDEDOR", "empresa": {"razao_social": nome_empresa[:150], "cnpj": cnpj_ficticio()}}))
                 ok(c.patch(f"/api/empresas/{u['empresa']['id_empresa']}", headers=adm, json={"status": "ATIVA"}))
                 vendedores[nome_empresa] = login(email, senha)
             return vendedores[nome_empresa]

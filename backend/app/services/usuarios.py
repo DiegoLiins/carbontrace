@@ -93,9 +93,6 @@ def registrar(db: Session, dados, ip: str | None = None) -> Usuario:
 
 def atualizar(db: Session, id_usuario: int, admin: Usuario, alteracoes: dict) -> Usuario:
     usuario = obter(db, Usuario, id_usuario, "Usuário não encontrado")
-    from app.services.visitantes import exigir_conta_de_visitante
-
-    exigir_conta_de_visitante(admin, usuario)
     perfil = alteracoes.get("perfil") or Perfil(usuario.perfil)
     if usuario.id_usuario == admin.id_usuario and (alteracoes.get("ativo") is False or perfil != Perfil.ADMINISTRADOR):
         raise RegraViolada("Não é possível rebaixar ou desativar a si mesmo")
