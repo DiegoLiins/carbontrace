@@ -107,7 +107,7 @@ export default function CreditoDetalhes() {
                 <td className="td text-xs">{[m.empresa_origem?.razao_social, m.empresa_destino?.razao_social].filter(Boolean).join(' → ') || '—'}</td>
                 <td className="td">{m.status ? <StatusBadge valor={m.status} /> : '—'}</td>
                 <td className="td pr-5 text-xs text-slate-600">
-                  {m.id_transacao && <Link className="text-brand-700 hover:underline" to="/transacoes">Transação #{m.id_transacao}</Link>}
+                  {m.id_transacao && <Link className="text-brand-700 hover:underline" to={tem('COMPRADOR', 'VENDEDOR') ? `/minhas-compras/${m.id_transacao}` : '/transacoes'}>Transação #{m.id_transacao}</Link>}
                   {m.hash && <span className="ml-2 font-mono" title={m.hash}>HASH {m.hash.slice(0, 12)}…</span>}
                   {m.preco_tco2e && <span>{moeda(m.preco_tco2e)} por tCO₂e</span>}
                   {m.descricao && <span>{m.descricao}</span>}
