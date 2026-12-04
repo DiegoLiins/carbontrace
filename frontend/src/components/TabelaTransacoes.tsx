@@ -21,6 +21,7 @@ export function TabelaTransacoes({ itens, acoes }: { itens: Transacao[]; acoes?:
             {dataHora(t.data_transacao)}
             {t.auditorias[0] && ` · ${status(t.auditorias[0].resultado)} por ${t.auditorias[0].auditor.nome}`}
           </p>
+          {t.auditorias[0]?.parecer && <p className="text-xs italic text-slate-500">“{t.auditorias[0].parecer}”</p>}
           {acoes && <div className="pt-1">{acoes(t)}</div>}
         </li>
       ))}
