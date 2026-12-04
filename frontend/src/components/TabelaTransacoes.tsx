@@ -5,6 +5,28 @@ import { dataHora, moeda, status, toneladas } from '../utils/format'
 
 export function TabelaTransacoes({ itens, acoes }: { itens: Transacao[]; acoes?: (t: Transacao) => ReactNode }) {
   return (
+    <>
+    <ul className="-mx-5 divide-y divide-slate-100 sm:hidden">
+      {itens.map((t) => (
+        <li key={t.id_transacao} className="space-y-2 px-5 py-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs text-slate-500">#{t.id_transacao} · {status(t.tipo)}</span>
+            <StatusBadge valor={t.status} />
+          </div>
+          <p className="text-sm text-slate-800">{t.empresa_origem.razao_social} → {t.empresa_destino.razao_social}</p>
+          <p className="text-sm font-semibold text-slate-900">
+            {toneladas(t.quantidade_total)}{t.valor_total ? ` · ${moeda(t.valor_total)}` : ''}
+          </p>
+          <p className="text-xs text-slate-500">
+            {dataHora(t.data_transacao)}
+            {t.auditorias[0] && ` · ${status(t.auditorias[0].resultado)} por ${t.auditorias[0].auditor.nome}`}
+          </p>
+          {t.auditorias[0]?.parecer && <p className="text-xs italic text-slate-500">“{t.auditorias[0].parecer}”</p>}
+          {acoes && <div className="pt-1">{acoes(t)}</div>}
+        </li>
+      ))}
+    </ul>
+    <div className="hidden sm:block">
     <Tabela colunas={['#', 'Tipo', 'Origem → destino', 'Quantidade', 'Valor', 'Data', 'Status', '']}>
       {itens.map((t) => (
         <tr key={t.id_transacao}>
@@ -22,5 +44,7 @@ export function TabelaTransacoes({ itens, acoes }: { itens: Transacao[]; acoes?:
         </tr>
       ))}
     </Tabela>
+    </div>
+    </>
   )
 }
