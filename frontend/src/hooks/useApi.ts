@@ -27,9 +27,19 @@ export function useApi<T>(chave: string | null, carregar: () => Promise<T>) {
     }
   }, [chave])
 
+  /** Recarrega em segundo plano, sem mostrar o carregamento (atualização ao vivo). */
+  const atualizar = useCallback(async () => {
+    if (chave === null) return
+    try {
+      setDados(await carregarRef.current())
+    } catch {
+      /* mantém os dados atuais; a próxima atualização tenta de novo */
+    }
+  }, [chave])
+
   useEffect(() => {
     recarregar()
   }, [recarregar])
 
-  return { dados, erro, carregando, recarregar }
+  return { dados, erro, carregando, recarregar, atualizar }
 }

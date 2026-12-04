@@ -56,6 +56,14 @@ class Settings(BaseSettings):
     login_max_tentativas: int = 5
     login_janela_segundos: int = 300
 
+    # Acesso de avaliador (simpósio): qualquer e-mail e senha criam um Comprador na empresa compradora fictícia.
+    login_avaliador: bool = False
+    avaliador_max_por_ip: int = 60
+    avaliador_janela_segundos: int = 600
+    avaliador_cnpj_empresa: str = "11222333000181"
+    avaliador_dominio: str = "carbontrace.com.br"
+    avaliador_razao_social: str = "[FICTÍCIO] Empresa Avaliadora do Simpósio Ltda."
+
     @model_validator(mode="after")
     def _validar_ambiente(self):
         if self.database_user.lower() == "root":

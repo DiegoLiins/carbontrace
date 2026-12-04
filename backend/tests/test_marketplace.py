@@ -102,14 +102,16 @@ def test_marketplace_so_lista_creditos_validados(client, cenario):
     assert r.status_code == 400 and r.json()["codigo"] == "CREDITO_NAO_VALIDADO"
 
 
-def test_pedido_duplicado_da_mesma_empresa(client, cenario):
-    primeiro = comprar(client, cenario, "10")
-    assert primeiro.status_code == 201
+def test_mesma_empresa_faz_varios_pedidos_no_mesmo_anuncio(client, cenario, monkeypatch):
+    assert comprar(client, cenario, "10").status_code == 201
+    assert comprar(client, cenario, "12").status_code == 201
     r = comprar(client, cenario, "10")
     assert r.status_code == 409 and r.json()["codigo"] == "PEDIDO_DUPLICADO"
-    cancelar = f"/api/transacoes/{primeiro.json()['id_transacao']}/cancelar"
-    assert client.post(cancelar, headers=cenario["comprador"]["headers"]).status_code == 200
+    monkeypatch.setattr(transacoes, "JANELA_PEDIDO_DUPLICADO", 0)
     assert comprar(client, cenario, "10").status_code == 201
+    assert Decimal(anuncio(client, cenario)["quantidade_livre"]) == 28
+    r = comprar(client, cenario, "29")
+    assert r.status_code == 400 and r.json()["codigo"] == "SALDO_INSUFICIENTE"
 
 
 def test_pedidos_pendentes_nao_ultrapassam_o_anuncio(client, cenario, fabrica):

@@ -107,6 +107,7 @@ cp .env.example .env
 bash
 docker compose up -d --build
 docker compose exec backend python -m app.seed   # dados de demonstração (opcional)
+docker compose exec backend python -m app.importar_projetos   # 47 projetos do Brasil (Berkeley), após o seed
 
 
 - Site: http://localhost:8080
@@ -177,3 +178,21 @@ O GitHub Actions roda esses testes a cada push na main. Os resultados estão em 
 - [Critérios de cálculo de CO₂](docs/criterios-co2.md)
 - [Operação e monitoramento](docs/OPERACAO_MONITORAMENTO.md)
 - [Banco de dados](database/README.md)
+
+## Acesso de avaliador (simpósio)
+
+Com `LOGIN_AVALIADOR=true` na API, a tela de login ganha o botão "Entrar como avaliador": o avaliador digita o login
+`nome.sobrenome` (o domínio `AVALIADOR_DOMINIO`, padrão `carbontrace.com.br`, é fixo) e uma senha (mínimo de 4
+caracteres). Um login já usado com outra senha é recusado (409 `LOGIN_EM_USO`), então dois avaliadores nunca dividem a
+mesma conta; basta acrescentar um número (`ana.silva2`). No primeiro acesso, `POST /api/auth/avaliador` cria um usuário Comprador na
+empresa compradora fictícia compartilhada (`AVALIADOR_CNPJ_EMPRESA`, criada ativa se não existir) e devolve um JWT
+normal; nos acessos seguintes, o mesmo e-mail e senha fazem o login normal. Os demais perfis continuam só com as contas
+cadastradas. Limite: `AVALIADOR_MAX_POR_IP` contas novas por `AVALIADOR_JANELA_SEGUNDOS` (padrão 60 a cada 600 s).
+Desligue depois do evento (`LOGIN_AVALIADOR=false`).
+
+### Recursos para o simpósio
+
+- **Status ao vivo:** o comprovante, Minhas compras e a fila da Auditoria se atualizam sozinhos a cada 4 a 5 segundos.
+- **Certificado de compensação** (`/minhas-compras/:id/certificado`): disponível para compras concluídas, com QR Code.
+- **Verificação pública** (`/verificar/:hash`, `GET /api/verificar/{hash}`): sem login, recalcula o HASH do ledger e mostra só dados da transação, sem dados pessoais.
+- **Painel do simpósio** (`/painel`, `GET /api/painel/simposio`): tela para telão (Administrador e Auditor) com os totais das compras dos avaliadores, as últimas compras, a fila do Auditor e um QR Code para o login.
