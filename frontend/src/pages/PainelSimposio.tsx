@@ -52,7 +52,7 @@ export default function PainelSimposio() {
 
       {!d ? <div className="mt-20"><Carregando texto="Carregando o painel…" /></div> : (
         <>
-          <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
             {[
               { rotulo: 'Avaliadores participantes', valor: inteiro(d.avaliadores) },
               { rotulo: 'Compras concluídas', valor: inteiro(d.compras_concluidas) },
@@ -67,7 +67,7 @@ export default function PainelSimposio() {
             ))}
           </section>
 
-          <section className="mt-8 grid gap-6 xl:grid-cols-[1fr_1fr_auto]">
+          <section className="mt-8 grid gap-6 xl:grid-cols-[1fr_1fr_auto] [&>*]:min-w-0">
             <div className="rounded-2xl bg-white/10 p-6">
               <h2 className="text-xl font-bold">Últimas compras dos avaliadores</h2>
               {d.ultimas.length ? <ul className="mt-4 space-y-2">{d.ultimas.map((t) => <Linha key={t.id_transacao} t={t} />)}</ul>
