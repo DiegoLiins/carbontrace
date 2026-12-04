@@ -69,6 +69,11 @@ class LoginEntrada(BaseModel):
     senha: str = Field(min_length=1, max_length=72)
 
 
+class AcessoAvaliadorEntrada(BaseModel):
+    login: str = Field(min_length=3, max_length=60, description="nome.sobrenome; o domínio dos avaliadores é acrescentado")
+    senha: str = Field(min_length=4, max_length=72)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"

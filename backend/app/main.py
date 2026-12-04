@@ -26,6 +26,7 @@ from app.routes import (
     projetos,
     relatorios,
     saude,
+    simposio,
     transacoes,
     usuarios,
 )
@@ -139,6 +140,6 @@ async def pool_esgotado(_: Request, exc: PoolTimeoutError):
     return JSONResponse(status_code=503, content={"detail": "Servidor ocupado. Tente novamente em instantes.", "codigo": "BANCO_OCUPADO"})
 
 
-for r in (auth, usuarios, organizacoes, projetos, creditos, transacoes, auditoria, relatorios):
+for r in (auth, usuarios, organizacoes, projetos, creditos, transacoes, auditoria, relatorios, simposio):
     app.include_router(r.router, prefix="/api")
 app.include_router(saude.router)

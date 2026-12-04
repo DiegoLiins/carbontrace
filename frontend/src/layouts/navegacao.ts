@@ -10,15 +10,22 @@ export interface ItemMenu {
 }
 
 export const MENU: { secao: string; itens: ItemMenu[] }[] = [
-  { secao: 'Visão geral', itens: [{ to: '/', label: 'Dashboard', icone: 'painel' }] },
+  {
+    secao: 'Visão geral',
+    itens: [
+      { to: '/', label: 'Dashboard', icone: 'painel' },
+      { to: '/painel', label: 'Painel do simpósio', icone: 'globo', perfis: ['ADMINISTRADOR', 'AUDITOR'] },
+    ],
+  },
   {
     secao: 'Mercado',
     itens: [
       { to: '/projetos', label: 'Projetos ambientais', icone: 'folha' },
       { to: '/creditos', label: 'Créditos e carteira', icone: 'moeda' },
       { to: '/mercado', label: 'Marketplace', icone: 'loja', perfis: ['ADMINISTRADOR', 'VENDEDOR', 'COMPRADOR'] },
-      { to: '/minhas-compras', label: 'Minhas compras', icone: 'documento', perfis: ['COMPRADOR', 'VENDEDOR'] },
-      { to: '/transacoes', label: 'Transações', icone: 'setas' },
+      { to: '/minhas-compras', label: 'Minhas compras', icone: 'documento', perfis: ['COMPRADOR'] },
+      { to: '/minhas-compras', label: 'Compras e vendas', icone: 'setas', perfis: ['VENDEDOR'] },
+      { to: '/transacoes', label: 'Transações', icone: 'setas', perfis: ['ADMINISTRADOR', 'AUDITOR', 'CERTIFICADORA'] },
     ],
   },
   {

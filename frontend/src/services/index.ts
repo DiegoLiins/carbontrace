@@ -3,7 +3,7 @@ import type {
   AuditoriaLedger, Carteira, FiltrosRelatorio, RelatorioAmbiental, Certificadora, Credito, Dashboard, EloLedger, Empresa, EventoProjeto, Evidencia, LinhaRelatorio, Log, Metodologia, Monitoramento,
   Oferta, Pagina, Perfil, Projeto, ProjetoEntrada, ProjetoResumo, StatusProjeto, Transacao, Usuario, UsuarioResumo, ValidacaoCredito, Verificacao,
   VerificacaoTransacao,
-  Movimentacao, ResumoCredito,
+  Movimentacao, ResumoCredito, PainelSimposio, VerificacaoPublica,
 } from '../types'
 
 export interface RespostaLogin { access_token: string; usuario: Usuario }
@@ -17,6 +17,8 @@ export const authService = {
   registrar: (dados: DadosRegistro) => api.post<Usuario>('/auth/registrar', dados),
   usuarioAtual: () => api.get<Usuario>('/auth/me'),
   logout: () => api.post<void>('/auth/logout'),
+  avaliadorAtivo: () => api.get<{ ativo: boolean; dominio: string }>('/auth/avaliador'),
+  entrarAvaliador: (login: string, senha: string) => api.post<RespostaLogin>('/auth/avaliador', { login, senha }),
 }
 
 export const usuariosService = {
@@ -107,4 +109,9 @@ export const relatoriosService = {
   co2: (f: FiltrosRelatorio = {}) => api.get<LinhaRelatorio[]>(`/relatorios/co2${qs({ ...f })}`),
   ambiental: (f: FiltrosRelatorio = {}) => api.get<RelatorioAmbiental>(`/relatorios/ambiental${qs({ ...f })}`),
   baixarCsv: (f: FiltrosRelatorio = {}) => api.download(`/relatorios/co2.csv${qs({ ...f })}`, 'relatorio-co2.csv'),
+}
+
+export const simposioService = {
+  verificar: (hash: string) => api.get<VerificacaoPublica>(`/verificar/${hash}`),
+  painel: () => api.get<PainelSimposio>('/painel/simposio'),
 }

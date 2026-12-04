@@ -145,3 +145,18 @@ export interface RelatorioAmbiental {
   por_tipo: (Agregado & { tipo: string })[]
   monitoramentos: { id_projeto: number; nome: string; monitoramentos: number; emissao_tco2e: Decimal; reducao_tco2e: Decimal; remocao_tco2e: Decimal; saldo_liquido_tco2e: Decimal }[]
 }
+
+export interface ItemVerificacao { projeto: string; tipo_projeto: string | null; certificadora: string | null; codigo_rastreabilidade: string; quantidade: Decimal }
+export interface VerificacaoPublica {
+  hash_atual: string; hash_anterior: string | null; registrado_em: string; integro: boolean; motivos: string[]
+  id_transacao: number; tipo: string; status: StatusTransacao; data_transacao: string; data_auditoria: string | null
+  comprador: string; vendedor: string; quantidade_total: Decimal; itens: ItemVerificacao[]
+}
+export interface ResumoPainel {
+  id_transacao: number; status: StatusTransacao; data_transacao: string; solicitante: string; comprador: string
+  projeto: string | null; tipo_projeto: string | null; quantidade: Decimal; valor: Decimal | null
+}
+export interface PainelSimposio {
+  empresa?: string; avaliadores: number; compras_concluidas: number; tco2e_compensadas: Decimal; valor_total: Decimal
+  em_auditoria: number; anuncios_ativos: number; ultimas: ResumoPainel[]; fila: ResumoPainel[]
+}

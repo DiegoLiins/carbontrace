@@ -3,9 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import ip_cliente, usuario_atual
 from app.core.database import get_db
+from app.config import get_settings
 from app.models import Usuario
-from app.schemas import LoginEntrada, TokenOut, UsuarioOut, UsuarioRegistro
-from app.services import autenticacao, usuarios
+from app.schemas import AcessoAvaliadorEntrada, LoginEntrada, TokenOut, UsuarioOut, UsuarioRegistro
+from app.services import autenticacao, avaliadores, usuarios
 from app.services.autenticacao import limpar_tentativas
 
 __all__ = ["router", "limpar_tentativas"]
@@ -22,6 +23,18 @@ def registrar(dados: UsuarioRegistro, request: Request, db: Session = Depends(ge
 @router.post("/login", response_model=TokenOut, summary="Login com limite de tentativas")
 def login(dados: LoginEntrada, request: Request, db: Session = Depends(get_db)):
     token, usuario = autenticacao.autenticar(db, dados.email, dados.senha, ip_cliente(request) or "anon")
+    return TokenOut(access_token=token, usuario=UsuarioOut.model_validate(usuario))
+
+
+@router.get("/avaliador", summary="Informa se o acesso de avaliador está ativo")
+def avaliador_ativo():
+    return {"ativo": get_settings().login_avaliador, "dominio": get_settings().avaliador_dominio}
+
+
+@router.post("/avaliador", response_model=TokenOut,
+             summary="Acesso de avaliador: o primeiro acesso cria um Comprador na empresa compradora fictícia")
+def entrar_avaliador(dados: AcessoAvaliadorEntrada, request: Request, db: Session = Depends(get_db)):
+    token, usuario = avaliadores.entrar(db, dados.login, dados.senha, ip_cliente(request) or "anon")
     return TokenOut(access_token=token, usuario=UsuarioOut.model_validate(usuario))
 
 

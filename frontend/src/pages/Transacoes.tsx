@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { Abas, Alert, Button, Card, Carregando, PageHeader, Vazio } from '../components/ui'
 import { TabelaTransacoes } from '../components/TabelaTransacoes'
 import { useAcao } from '../hooks/useAcao'
@@ -11,16 +12,14 @@ type Aba = '' | 'PENDENTE' | 'CONCLUIDA' | 'CANCELADA'
 export default function Transacoes() {
   const { usuario, tem } = useAuth()
   const [aba, setAba] = useState<Aba>('')
-  const [papel, setPapel] = useState<'' | 'compras' | 'vendas'>('')
-  const lista = useApi(`t${aba}-${papel}`, () => transacoesService.listar(aba || undefined, papel || undefined))
+  const empresa = tem('VENDEDOR', 'COMPRADOR')
+  const lista = useApi(empresa ? null : `t${aba}`, () => transacoesService.listar(aba || undefined))
   const acao = useAcao()
+  if (empresa) return <Navigate to="/minhas-compras" replace />
   return (
     <>
-      <PageHeader titulo="Transações" subtitulo="Compras e transferências da sua empresa. Toda transação passa pela aprovação de um auditor antes de ser concluída." />
+      <PageHeader titulo="Transações" subtitulo="Compras e transferências da plataforma. Toda transação passa pela aprovação de um auditor antes de ser concluída." />
       <Abas ativa={aba} onTrocar={setAba} abas={[{ id: '', rotulo: 'Todas' }, { id: 'PENDENTE', rotulo: 'Pendentes' }, { id: 'CONCLUIDA', rotulo: 'Concluídas' }, { id: 'CANCELADA', rotulo: 'Canceladas' }]} />
-      {tem('VENDEDOR', 'COMPRADOR') && (
-        <Abas ativa={papel} onTrocar={setPapel} abas={[{ id: '', rotulo: 'Compras e vendas' }, { id: 'compras', rotulo: 'Minhas compras' }, { id: 'vendas', rotulo: 'Minhas vendas' }]} />
-      )}
       <Card>
         {(lista.erro || acao.erro) && <Alert>{lista.erro ?? acao.erro}</Alert>}
         {lista.carregando ? <Carregando /> : !lista.dados?.length ? <Vazio icone="setas">Nenhuma transação.</Vazio> : (
