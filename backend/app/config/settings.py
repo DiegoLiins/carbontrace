@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     avaliador_max_por_ip: int = 60
     avaliador_janela_segundos: int = 600
     avaliador_cnpj_empresa: str = "11222333000181"
+    avaliador_dominio: str = "carbontrace.com.br"
     avaliador_razao_social: str = "[FICTÍCIO] Empresa Avaliadora do Simpósio Ltda."
 
     @model_validator(mode="after")

@@ -5,7 +5,7 @@ export interface AuthCtx {
   usuario: Usuario | null
   carregando: boolean
   login: (email: string, senha: string) => Promise<void>
-  entrarAvaliador: (email: string, senha: string) => Promise<void>
+  entrarAvaliador: (login: string, senha: string) => Promise<void>
   logout: () => Promise<void>
   tem: (...perfis: Perfil[]) => boolean
 }

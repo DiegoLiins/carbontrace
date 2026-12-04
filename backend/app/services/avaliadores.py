@@ -1,9 +1,12 @@
-"""Acesso de avaliador (simpósio): qualquer e-mail e senha criam, no primeiro acesso, um Comprador na empresa compradora
-fictícia compartilhada. Nos acessos seguintes, o mesmo e-mail e senha fazem o login normal."""
+"""Acesso de avaliador (simpósio): o avaliador escolhe um login nome.sobrenome (o domínio é fixo) e uma senha. No primeiro
+acesso, cria um Comprador na empresa compradora fictícia compartilhada. Nos seguintes, o mesmo login e senha fazem o login
+normal; um login já usado com outra senha é recusado, para que dois avaliadores nunca dividam a mesma conta."""
 
 import random
+import re
 import threading
 import time
+import unicodedata
 from collections import defaultdict, deque
 
 from sqlalchemy import select
@@ -12,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.security import criar_token, hash_senha
 from app.config import get_settings
-from app.core.erros import LimiteExcedido, NaoEncontrado
+from app.core.erros import Conflito, LimiteExcedido, NaoAutenticado, NaoEncontrado, RegraViolada
 from app.models import Empresa, Perfil, StatusEmpresa, Usuario, agora_utc
 from app.repositories import usuarios as repo
 from app.services import autenticacao
@@ -68,24 +71,45 @@ def empresa_dos_avaliadores(db: Session) -> Empresa:
     return empresa
 
 
-def _nome(email: str) -> str:
-    local = email.split("@")[0].replace(".", " ").replace("_", " ").strip() or "avaliador"
-    return f"Avaliador {local.title()}"[:150]
+_LOGIN = re.compile(r"^[a-z]+[0-9]*(\.[a-z]+[0-9]*)+$")
 
 
-def entrar(db: Session, email: str, senha: str, origem: str) -> tuple[str, Usuario]:
+def normalizar_login(login: str) -> str:
+    """'Ana Silva', 'ana.silva' e 'Ána  Silva' viram 'ana.silva'. Exige nome e sobrenome."""
+    sem_acento = unicodedata.normalize("NFKD", login).encode("ascii", "ignore").decode()
+    valor = re.sub(r"[\s_\-.]+", ".", sem_acento.strip().lower()).strip(".")
+    if not _LOGIN.match(valor):
+        raise RegraViolada("Digite nome e sobrenome, por exemplo ana.silva (só letras, sem acentos)", "LOGIN_INVALIDO")
+    return valor
+
+
+def _nome(login: str) -> str:
+    return " ".join(p.capitalize() for p in re.sub(r"[0-9]", "", login).split("."))[:150]
+
+
+def _login_existente(db: Session, email: str, senha: str, origem: str) -> tuple[str, Usuario]:
+    try:
+        return autenticacao.autenticar(db, email, senha, origem)
+    except NaoAutenticado:
+        login = email.split("@")[0]
+        raise Conflito(f"O login {login} já está em uso. Se for seu, confira a senha; "
+                       f"se não, acrescente um número (ex.: {login}2).", "LOGIN_EM_USO") from None
+
+
+def entrar(db: Session, login: str, senha: str, origem: str) -> tuple[str, Usuario]:
     """Primeiro acesso: cria o Comprador do avaliador. Depois: login normal (senha conferida, limite de tentativas)."""
     if not get_settings().login_avaliador:
         raise NaoEncontrado("Acesso de avaliador desativado")
-    email = email.lower()
+    login = normalizar_login(login)
+    email = f"{login}@{get_settings().avaliador_dominio}"
     if repo.buscar_por_email(db, email) is not None:
-        return autenticacao.autenticar(db, email, senha, origem)
+        return _login_existente(db, email, senha, origem)
     _checar_limite(origem)
     for tentativa in range(3):
         try:
             empresa = empresa_dos_avaliadores(db)
             usuario = Usuario(id_perfil=repo.id_perfil(db, Perfil.COMPRADOR.value), id_empresa=empresa.id_empresa,
-                              nome=_nome(email), cpf=cpf_ficticio(), email=email, senha_hash=hash_senha(senha),
+                              nome=_nome(login), cpf=cpf_ficticio(), email=email, senha_hash=hash_senha(senha),
                               ativo=True, criado_em=agora_utc())
             db.add(usuario)
             db.flush()
@@ -93,7 +117,7 @@ def entrar(db: Session, email: str, senha: str, origem: str) -> tuple[str, Usuar
         except IntegrityError:
             db.rollback()
             if repo.buscar_por_email(db, email) is not None:
-                return autenticacao.autenticar(db, email, senha, origem)
+                return _login_existente(db, email, senha, origem)
             if tentativa == 2:
                 raise
     registrar_log(db, usuario, "CRIAR_AVALIADOR", "usuario", usuario.id_usuario, {"id_empresa": empresa.id_empresa}, origem)

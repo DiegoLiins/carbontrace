@@ -82,7 +82,7 @@ export default function PainelSimposio() {
             <div className="flex flex-col items-center rounded-2xl bg-white p-6 text-center text-slate-800">
               <p className="text-lg font-bold text-brand-800">Experimente agora</p>
               <QrCode texto={site} tamanho={200} className="mt-3" />
-              <p className="mt-3 max-w-[13rem] text-sm">Leia o QR Code, toque em <strong>Entrar como avaliador</strong> e use qualquer e-mail e senha.</p>
+              <p className="mt-3 max-w-[13rem] text-sm">Leia o QR Code, toque em <strong>Entrar como avaliador</strong> e use seu nome.sobrenome e uma senha.</p>
             </div>
           </section>
           {p.erro && <p className="mt-4 text-rose-200">{p.erro}</p>}
