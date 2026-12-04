@@ -11,28 +11,43 @@ import { transacoesService } from '../services'
 import { dataHora, inteiro, moeda, toneladas } from '../utils/format'
 
 type Aba = '' | 'PENDENTE' | 'CONCLUIDA' | 'CANCELADA'
+type Papel = 'compras' | 'vendas'
 
-/** Compras da empresa do usuário, com andamento, cancelamento do pedido pendente e acesso ao comprovante. */
+/** Compras (e, para o Vendedor, vendas) da empresa do usuário, com andamento, cancelamento do pedido pendente e comprovante. */
 export default function MinhasCompras() {
-  const { usuario } = useAuth()
-  const compras = useApi('minhas-compras', () => transacoesService.listar(undefined, 'compras'))
+  const { usuario, tem } = useAuth()
+  const vendedor = tem('VENDEDOR')
+  const [papel, setPapel] = useState<Papel>('compras')
+  const compras = useApi(`minhas-${papel}`, () => transacoesService.listar(undefined, papel))
   const acao = useAcao()
   const [aba, setAba] = useState<Aba>('')
+  const vendas = papel === 'vendas'
 
-  const todas = (compras.dados ?? []).filter((t) => t.tipo === 'COMPRA_VENDA')
-  const r = resumoCompras(todas)
+  const todas = compras.dados ?? []
+  const r = resumoCompras(todas.filter((t) => t.tipo === 'COMPRA_VENDA'))
   const lista = todas.filter((t) => !aba || t.status === aba)
-  useIntervalo(compras.atualizar, r.pendentes > 0 ? 5000 : null)
+  useIntervalo(compras.atualizar, todas.some((t) => t.status === 'PENDENTE') ? 5000 : null)
   const contar = (s: Aba) => todas.filter((t) => !s || t.status === s).length
 
   return (
     <>
-      <PageHeader titulo="Minhas compras" subtitulo="Acompanhe cada pedido: enviado, em auditoria e concluído. Compras concluídas têm comprovante com o HASH do ledger."
+      <PageHeader titulo={vendedor ? 'Compras e vendas' : 'Minhas compras'}
+        subtitulo="Acompanhe cada pedido: enviado, em auditoria e concluído. Pedidos concluídos têm comprovante com o HASH do ledger."
         acoes={<ButtonLink to="/mercado"><Icone nome="loja" className="h-4 w-4" />Comprar créditos</ButtonLink>} />
+      {vendedor && (
+        <div className="mb-6 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+          {(['compras', 'vendas'] as const).map((p) => (
+            <button key={p} type="button" onClick={() => { setPapel(p); setAba('') }}
+              className={`rounded-lg px-5 py-2 text-sm font-semibold ${papel === p ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+              {p === 'compras' ? 'Compras' : 'Vendas'}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Compras concluídas" valor={inteiro(r.concluidas)} icone="check" />
-        <Stat label="tCO₂e compensadas" valor={toneladas(r.tco2e)} detalhe="Soma das compras concluídas" icone="folha" tom="azul" />
-        <Stat label="Valor investido" valor={moeda(r.valor)} icone="moeda" tom="violeta" />
+        <Stat label={vendas ? 'Vendas concluídas' : 'Compras concluídas'} valor={inteiro(r.concluidas)} icone="check" />
+        <Stat label={vendas ? 'tCO₂e vendidas' : 'tCO₂e compensadas'} valor={toneladas(r.tco2e)} detalhe={vendas ? 'Soma das vendas concluídas' : 'Soma das compras concluídas'} icone="folha" tom="azul" />
+        <Stat label={vendas ? 'Valor recebido' : 'Valor investido'} valor={moeda(r.valor)} icone="moeda" tom="violeta" />
         <Stat label="Em auditoria" valor={inteiro(r.pendentes)} detalhe="Pedidos aguardando o Auditor" icone="relogio" tom="ambar" />
       </div>
       <Abas ativa={aba} onTrocar={setAba} abas={[
@@ -41,7 +56,8 @@ export default function MinhasCompras() {
       ]} />
       {(compras.erro || acao.erro) && <div className="mb-4"><Alert>{compras.erro ?? acao.erro}</Alert></div>}
       {compras.carregando ? <Carregando /> : !lista.length ? (
-        <Card><Vazio icone="loja" acao={<ButtonLink to="/mercado">Ver créditos à venda</ButtonLink>}>Nenhuma compra aqui ainda.</Vazio></Card>
+        <Card>{vendas ? <Vazio icone="loja">Nenhuma venda aqui ainda.</Vazio>
+          : <Vazio icone="loja" acao={<ButtonLink to="/mercado">Ver créditos à venda</ButtonLink>}>Nenhuma compra aqui ainda.</Vazio>}</Card>
       ) : (
         <div className="space-y-4">
           {lista.map((t) => {
@@ -53,11 +69,15 @@ export default function MinhasCompras() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs text-slate-500">Pedido #{t.id_transacao}</span>
                       <StatusBadge valor={t.status} />
+                      {t.tipo === 'TRANSFERENCIA' && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">Transferência</span>}
                     </div>
                     <Link to={`/minhas-compras/${t.id_transacao}`} className="mt-1 block text-base font-semibold text-slate-900 hover:text-brand-700">
                       {item?.credito.projeto.nome ?? `Crédito ${item?.credito.codigo_rastreabilidade}`}
                     </Link>
-                    <p className="text-xs text-slate-500">Vendedor: {t.empresa_origem.razao_social} · {dataHora(t.data_transacao)}</p>
+                    <p className="text-xs text-slate-500">
+                      {vendas ? `Comprador: ${t.empresa_destino.razao_social}` : `Vendedor: ${t.empresa_origem.razao_social}`}
+                      {vendas ? ` · Pedido por ${t.solicitante.nome}` : ''} · {dataHora(t.data_transacao)}
+                    </p>
                   </div>
                   <div className="text-right">
                     <p className="text-lg font-bold text-slate-900">{moeda(t.valor_total)}</p>
