@@ -33,7 +33,7 @@ def test_painel_so_para_auditor_e_administrador(client, cenario):
 
 def test_painel_acompanha_compras_dos_avaliadores(client, cenario):
     antes = client.get("/api/painel/simposio", headers=cenario["auditor"]["headers"]).json()
-    a = entrar(client, "painel@teste.com")
+    a = entrar(client, "painel.teste")
     t = comprar(client, cenario, "3", comprador={"headers": cabecalho(a)}).json()
     p = client.get("/api/painel/simposio", headers=cenario["auditor"]["headers"]).json()
     assert p["avaliadores"] == antes["avaliadores"] + 1 and p["em_auditoria"] == antes["em_auditoria"] + 1

@@ -181,8 +181,10 @@ O GitHub Actions roda esses testes a cada push na main. Os resultados estão em 
 
 ## Acesso de avaliador (simpósio)
 
-Com `LOGIN_AVALIADOR=true` na API, a tela de login ganha o botão "Entrar como avaliador": o avaliador digita qualquer
-e-mail e senha (mínimo de 4 caracteres). No primeiro acesso, `POST /api/auth/avaliador` cria um usuário Comprador na
+Com `LOGIN_AVALIADOR=true` na API, a tela de login ganha o botão "Entrar como avaliador": o avaliador digita o login
+`nome.sobrenome` (o domínio `AVALIADOR_DOMINIO`, padrão `carbontrace.com.br`, é fixo) e uma senha (mínimo de 4
+caracteres). Um login já usado com outra senha é recusado (409 `LOGIN_EM_USO`), então dois avaliadores nunca dividem a
+mesma conta; basta acrescentar um número (`ana.silva2`). No primeiro acesso, `POST /api/auth/avaliador` cria um usuário Comprador na
 empresa compradora fictícia compartilhada (`AVALIADOR_CNPJ_EMPRESA`, criada ativa se não existir) e devolve um JWT
 normal; nos acessos seguintes, o mesmo e-mail e senha fazem o login normal. Os demais perfis continuam só com as contas
 cadastradas. Limite: `AVALIADOR_MAX_POR_IP` contas novas por `AVALIADOR_JANELA_SEGUNDOS` (padrão 60 a cada 600 s).

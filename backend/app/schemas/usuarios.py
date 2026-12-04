@@ -70,7 +70,7 @@ class LoginEntrada(BaseModel):
 
 
 class AcessoAvaliadorEntrada(BaseModel):
-    email: EmailStr
+    login: str = Field(min_length=3, max_length=60, description="nome.sobrenome; o domínio dos avaliadores é acrescentado")
     senha: str = Field(min_length=4, max_length=72)
 
 

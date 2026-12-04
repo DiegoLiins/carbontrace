@@ -15,10 +15,11 @@ export default function Login() {
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [avaliadorAtivo, setAvaliadorAtivo] = useState(false)
+  const [dominio, setDominio] = useState('')
   const [modoAvaliador, setModoAvaliador] = useState(false)
 
   useEffect(() => {
-    authService.avaliadorAtivo().then((r) => setAvaliadorAtivo(r.ativo)).catch(() => setAvaliadorAtivo(false))
+    authService.avaliadorAtivo().then((r) => { setAvaliadorAtivo(r.ativo); setDominio(r.dominio) }).catch(() => setAvaliadorAtivo(false))
   }, [])
 
   if (usuario) return <Navigate to="/" replace />
@@ -46,15 +47,19 @@ export default function Login() {
 
   if (modoAvaliador) {
     return (
-      <AuthLayout titulo="Acesso de avaliador" subtitulo="Digite qualquer e-mail e uma senha de sua escolha (mínimo de 4 caracteres).">
+      <AuthLayout titulo="Acesso de avaliador" subtitulo="Digite seu nome e sobrenome e crie uma senha (mínimo de 4 caracteres).">
         <form onSubmit={enviar} className="space-y-4">
           <Alert tipo="info">
             No primeiro acesso, criamos a sua conta de <strong>Comprador</strong> na empresa fictícia dos avaliadores.
-            Para voltar depois, use o mesmo e-mail e a mesma senha.
+            Para voltar depois, use o mesmo login e a mesma senha.
           </Alert>
           {erro && <Alert>{erro}</Alert>}
-          <Field label="E-mail">
-            <input className="input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Field label="Login" ajuda="Nome e sobrenome, por exemplo ana.silva. Se já estiver em uso, acrescente um número: ana.silva2.">
+            <div className="flex items-stretch gap-2">
+              <input className="input min-w-0 flex-1" required minLength={3} maxLength={60} autoComplete="username" autoCapitalize="none"
+                spellCheck={false} placeholder="nome.sobrenome" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <span className="flex shrink-0 items-center rounded-lg border border-slate-300 bg-slate-100 px-3 text-sm text-slate-600">@{dominio}</span>
+            </div>
           </Field>
           <Field label="Senha">
             <input className="input" type="password" required minLength={4} autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} />
@@ -87,7 +92,7 @@ export default function Login() {
       {avaliadorAtivo && (
         <div className="mt-6 border-t border-slate-200 pt-6">
           <Button type="button" variant="secondary" className="w-full py-2.5" onClick={alternarModo}>Entrar como avaliador</Button>
-          <p className="mt-2 text-center text-xs text-slate-500">Sem cadastro: qualquer e-mail e senha, com acesso de Comprador.</p>
+          <p className="mt-2 text-center text-xs text-slate-500">Sem cadastro: seu nome.sobrenome e uma senha, com acesso de Comprador.</p>
         </div>
       )}
       {MODO_DEMONSTRACAO && (

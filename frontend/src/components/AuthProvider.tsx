@@ -48,8 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUsuario(r.usuario)
   }, [])
 
-  const entrarAvaliador = useCallback(async (email: string, senha: string) => {
-    const r = await authService.entrarAvaliador(email, senha)
+  const entrarAvaliador = useCallback(async (loginAvaliador: string, senha: string) => {
+    const r = await authService.entrarAvaliador(loginAvaliador, senha)
     tokenStore.set(r.access_token)
     setUsuario(r.usuario)
   }, [])
